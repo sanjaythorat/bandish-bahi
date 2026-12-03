@@ -352,7 +352,7 @@ function renderList(){
 
 /* ---------- views ---------- */
 function homeHTML(){
-  if(S.fb&&!S.signedIn)return `<div class="home"><h1>Sign in to open your bahi</h1><p>Your bandishes are kept in your Firebase database. Sign in with the Google account the notebook's owner added, and they'll appear on every device you use.</p><div class="bar"><button class="btn pri" data-act="signin">Sign in with Google</button></div><div style="margin-top:26px">${tablaCard()}</div></div>`;
+  if(S.fb&&S.needSignIn)return `<div class="home"><h1>Sign in to open your bahi</h1><p>Your bandishes are kept in your Firebase database. Sign in with the Google account the notebook's owner added, and they'll appear on every device you use.</p><div class="bar"><button class="btn pri" data-act="signin">Sign in with Google</button></div><div style="margin-top:26px">${tablaCard()}</div></div>`;
   const it=S.items;
   if(S.loaded&&!it.length)return `<div class="home"><h1>Your bandish notebook</h1><p>Add each bandish as Harshad ji teaches it: raag, taal, the bols and the swaras. It is laid out in taal avartans, ready to open mid-riyaz.</p>${S.canWrite?'<div class="bar"><button class="btn pri" data-act="add">+ Add your first bandish</button></div>':''}<div style="margin-top:22px">${HELP.replace('<details','<details open')}</div></div>`;
   const rev=[...it].filter(b=>b.status!=='new').sort((x,y)=>(since(y)??1e5)-(since(x)??1e5)).slice(0,4);
@@ -578,8 +578,9 @@ function startStore(){
     S.items=snap.docs.map(d=>({id:d.id,...d.data()}));S.loaded=true;
     if(!snap.metadata.fromCache&&!fresh){fresh=true;clearTimeout(tm);bn.hidden=true}
     render();
-  },err=>{clearTimeout(tm);S.loaded=true;bn.hidden=false;
-    bn.textContent=err&&err.code==='permission-denied'?`This Google account (${$('#who').textContent}) isn’t on the notebook’s list. Ask the owner to add it, or sign out and use another account.`:'Your saved bandishes could not be loaded right now.';render()}));
+  },err=>{clearTimeout(tm);S.loaded=true;
+    if(S.fb&&!S.signedIn&&err&&err.code==='permission-denied'){S.needSignIn=true;render();return}
+    bn.hidden=false;bn.textContent=err&&err.code==='permission-denied'?`This Google account (${$('#who').textContent}) isn’t on the notebook’s list. Ask the owner to add it, or sign out and use another account.`:'Your saved bandishes could not be loaded right now.';render()}));
   unsub.push(db.collection('raags').onSnapshot(snap=>{const r={};snap.docs.forEach(d=>r[d.id]={...d.data()});S.raags=r;if(!S.editing&&!S.raagEdit)render()},()=>{}));
 }
 async function firebaseBoot(){
@@ -604,12 +605,14 @@ async function firebaseBoot(){
     stop();unsub.forEach(f=>{try{f()}catch(e){}});unsub=[];$('#banner').hidden=true;
     if(u){
       const em=(u.email||'').toLowerCase(),ed=EDITOR_EMAILS.map(x=>x.trim().toLowerCase());
-      S.signedIn=true;S.canWrite=ed.includes('you@gmail.com')||ed.includes(em);
+      S.signedIn=true;S.needSignIn=false;S.canWrite=ed.includes('you@gmail.com')||ed.includes(em);
       $('#who').textContent=u.displayName||u.email||'';ab.textContent='Sign out';$('#ro').hidden=S.canWrite;
       db=fdb;S.loaded=false;render();startStore();
     }else{
-      S.signedIn=false;S.canWrite=false;db=null;S.items=[];S.raags={};S.loaded=true;S.sel=null;S.editing=null;
-      $('#who').textContent='';ab.textContent='Sign in with Google';$('#ro').hidden=true;render();
+      // Signed out: open the notebook read-only. If the Firestore rules still require sign-in, the read is refused and the sign-in screen shows instead.
+      S.signedIn=false;S.canWrite=false;S.needSignIn=false;S.editing=null;S.items=[];S.raags={};
+      $('#who').textContent='';ab.textContent='Sign in';$('#ro').hidden=false;
+      db=fdb;S.loaded=false;render();startStore();
     }
   });
 }

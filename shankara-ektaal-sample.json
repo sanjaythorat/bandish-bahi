@@ -1,0 +1,45 @@
+{
+ "app": "bandish-bahi",
+ "version": 1,
+ "saved": "2026-12-03",
+ "bandishes": [
+  {
+   "id": "shankara-ektaal-sargam",
+   "title": "Shankar damaru baaje (practice bandish)",
+   "raag": "Shankara",
+   "taal": "ektaal",
+   "laya": "Madhya",
+   "type": "Chhota khayal",
+   "status": "new",
+   "composer": "Written by Claude as a practice example, not a traditional bandish",
+   "learnedFrom": "",
+   "lessonDate": "",
+   "link": "",
+   "tags": [
+    "example",
+    "Ektaal",
+    "practice"
+   ],
+   "lyrics": "Sthayi\nशंकर डमरू बाजे, नाचत तांडव भोले\nShankar damaru baaje, naachat taandav bhole\n\nAntara\nजटा गंग शीश चंद्रमा, गौरी संग नित नाचे भोले\nJata gang sheesh chandrama, Gauri sang nit naache bhole",
+   "notes": "This is NOT a traditional bandish. Claude wrote both the swaras and the words as a practice example. The swaras come from Shankara's documented phrases: the pakad S' N P G P, R G R S; Dha taken crookedly in the aaroh (G P N D S' N); Re kept weak; no Ma. The words describe Shiva's damaru and tandav, matching the raag's mood.\n\nUse it to get Ektaal and the raag's shape into your voice, and check it with Harshad ji.\n\nReal Shankara bandishes in Ektaal you could ask him about: “Mori aali ri baake chaliya ne” (vilambit) and “Aai sundari saj sab mil” (drut hori), both from Tanarang's collection; and “At rang bhare tore naina” (bada khayal, starting on matra 9).",
+   "notation": "# Sthayi\nG - | P - | N D | S' N | P - | G P\n> शं ऽ | क र | ड म | रू ऽ | बा ऽ | जे ऽ\nS' N | P G | P - | R G | R S | - -\n> ना च | त तां | ड व | भो ऽ | ले ऽ | ऽ ऽ\n// Second line is the pakad: S' N P G P, R G R S\n# Antara\nG P | N D | S' - | S' N | S' G' | R' S'\n> ज टा | गं ग | शी ऽ | श चं | द्र मा | ऽ ऽ\nN D | S' N | P - | G P | R G | R S\n> गौ री | सं ग | नि ऽ | त ना | चे ऽ | भो ले\n# Taan 1\nGP ND | S'N PG | PR GS\n// Ends on sam; come back into the sthayi from G",
+   "log": [],
+   "created": 1764758000000,
+   "updated": 1764759000000
+  }
+ ],
+ "raags": {
+  "shankara": {
+   "name": "Shankara",
+   "thaat": "Bilawal",
+   "jati": "Audav – shadav",
+   "vadi": "Ga",
+   "samvadi": "Ni",
+   "samay": "Night (sources differ: 2nd prahar, or 12–3 am)",
+   "aaroh": "S G P N D S' N S'",
+   "avroh": "S' N D P, G P G (R)R S",
+   "pakad": "S' N P G P, R G R S",
+   "notes": "All swaras shuddha; Ma is not used. Re is weak and appears in the descent. Dha is taken crookedly going up (G P N D S' N). Uttarang-pradhan: the upper half of the octave carries the raag."
+  }
+ }
+}
