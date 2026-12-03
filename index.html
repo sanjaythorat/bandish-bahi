@@ -151,6 +151,27 @@ body.focus .main{padding-top:6px}
 @media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}.side{position:static;height:auto;border-right:0}
 body.v-main .side{display:none}body.v-list .main{display:none}.back{display:inline-flex}.brand span{display:none}}
 @media(max-width:600px){.top{flex-wrap:wrap}.top .grow{order:3;flex-basis:100%}.top input{width:100%}.tools .sep{display:none}.cell{padding:14px 3px 19px}}
+.tpgrp{display:inline-flex;align-items:center;gap:6px;background:var(--panel);border-radius:12px;padding:3px 8px 3px 3px}
+.tpgrp input[type=range]{width:90px;accent-color:var(--gold)}
+.btn.rec{background:var(--red);border-color:var(--red);color:#fff}
+.recs h4 .btn{margin-left:auto}
+.chk{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mute);margin:4px 0 10px}.chk input{width:18px;height:18px;flex:none}
+.rec{padding:8px 0;border-top:1px solid var(--line)}
+.rech{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px}.rech small{color:var(--mute)}.rech a{color:var(--red)}.rech .btn{margin-left:auto}
+.rec audio{width:100%;height:40px;margin-top:4px}
+.hour{margin:4px 0 22px}.hour h2{margin-bottom:8px}
+#printArea{display:none}
+@media print{
+  body>*:not(#printArea){display:none!important}
+  #printArea{display:block;color:#000}
+  :root{--bg:#fff;--ink:#000;--mute:#444;--line:#aaa;--red:#000;--gold:#000;--goldbg:transparent;--panel:#fff}
+  body{background:#fff;color:#000}
+  #printArea h1{font-size:28px;margin:2px 0 4px}#printArea h2{font-size:20px;margin:18px 0 6px}
+  .pmeta{color:#444;font-size:13px;margin:0 0 10px}
+  .av{break-inside:avoid}.sech{break-after:avoid}.cell.now{background:none;box-shadow:none}
+  .lyr .ls{border-left-color:#aaa}.lyr p{font-size:18px}.tk.meend{border-top-color:#000}
+  @page{margin:14mm}
+}
 @media(prefers-reduced-motion:reduce){.cell,.toast{transition:none}}
 </style></head><body class="v-list">
 <header class="top">
@@ -207,7 +228,7 @@ const LBPM={'Ati vilambit':20,'Vilambit':36,'Madhya vilambit':70,'Madhya':130,'D
 const TYPES=['Bada khayal','Chhota khayal','Tarana','Dhrupad','Dhamar','Thumri','Dadra','Sargam geet','Lakshan geet','Bhajan','Natya sangeet','Alankar / palta','Other'];
 const STAT={new:'New',learning:'Learning',polishing:'Polishing',ready:'Ready'};
 const SW={S:['S','सा',0,0],r:['R','रे',1,0],R:['R','रे',0,0],g:['G','ग',1,0],G:['G','ग',0,0],m:['M','म',0,0],M:['M','म',0,1],P:['P','प',0,0],d:['D','ध',1,0],D:['D','ध',0,0],n:['N','नि',1,0],N:['N','नि',0,0]};
-const S={items:[],raags:{},sel:null,editing:null,canWrite:true,mode:'loading',script:ls('script')||'dev',theka:ls('theka')==='1',zoom:+(ls('zoom')||1),q:'',fr:'',fs:'',srt:ls('srt')||'revisit',raagEdit:false,loaded:false,tab:ls('tab')==='lyrics'?'lyrics':'notation',sound:ls('sound')==='click'?'click':'tabla',sa:+(ls('sa')??1),htaal:TAALS[ls('htaal')]?ls('htaal'):'teentaal'};
+const S={items:[],raags:{},sel:null,editing:null,canWrite:true,mode:'loading',script:ls('script')||'dev',theka:ls('theka')==='1',zoom:+(ls('zoom')||1),q:'',fr:'',fs:'',srt:ls('srt')||'revisit',raagEdit:false,loaded:false,tab:ls('tab')==='lyrics'?'lyrics':'notation',sound:ls('sound')==='click'?'click':'tabla',sa:+(ls('sa')??1),htaal:TAALS[ls('htaal')]?ls('htaal'):'teentaal',fill:ls('fill')==='off'?'off':'auto',tpStr:ls('tpstr')||'P',tpVol:+(ls('tpvol')??55),recMix:ls('recmix')==='1'};
 let db=null,toastT;
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2600)};
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
@@ -366,6 +387,7 @@ function homeHTML(){
   return `<div class="home"><div class="crumb">${new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'})}</div><h1>Riyaz today</h1>
   <p class="empty-note">The ones you have not sung for the longest. Open one, play the taal, and tick it off.</p>
   <div class="rev">${rev.map(b=>`<button class="rv" data-id="${esc(b.id)}"><span class="crumb">${esc(b.raag||'—')} · ${esc(tx(b).name)}</span><b>${esc(b.title||'Untitled')}</b><small>Last sung ${ago(since(b))}</small></button>`).join('')||'<p class="empty-note">Mark a bandish as Learning to see it here.</p>'}</div>
+  ${hourHTML()}
   <div class="stats"><div><b>${it.length}</b>bandishes</div><div><b>${rc}</b>raags</div><div><b>${wk}</b>days of riyaz this week</div></div>
   ${tablaCard()}
   <div class="cards"><div class="card"><h4>Riyaz days · last 12 weeks</h4><div class="heat">${heat}</div><small class="empty-note">Darker = more bandishes sung that day.</small></div><div class="card">${HELP.replace('<details','<details open')}</div></div></div>`;
@@ -383,10 +405,11 @@ function detailHTML(b){
   const bpm=+(ls('bpm-'+b.id)||LBPM[b.laya]||120);
   const raagCard=S.raagEdit?`<div class="card"><h4>Raag ${esc(b.raag)}</h4><div class="form" id="rf">
    ${[['thaat','Thaat'],['jati','Jati'],['vadi','Vadi'],['samvadi','Samvadi'],['samay','Samay']].map(([k,l])=>`<label>${l}<input class="in" name="${k}" value="${esc(r[k])}"></label>`).join('')}
+   <label>Prahar (time of day)<select class="in" name="prahar"><option value="">${RT[rnorm(b.raag)]!=null?'Traditional: '+esc(praharText(RT[rnorm(b.raag)]).split(' (')[0]):'Not set'}</option>${PRAHAR.map((x,i)=>`<option value="${i}"${String(r.prahar)===String(i)?' selected':''}>${x[0]} · ${x[1]}</option>`).join('')}<option value="any"${r.prahar==='any'?' selected':''}>Any time</option></select></label>
    ${[['aaroh','Aaroh'],['avroh','Avroh'],['pakad','Pakad / chalan']].map(([k,l])=>`<label class="wide">${l}<input class="in" name="${k}" value="${esc(r[k])}" placeholder="e.g. .N R G M D N S'"></label>`).join('')}
    <label class="wide">Notes<textarea class="in" name="notes" rows="3">${esc(r.notes)}</textarea></label></div>
    <div class="bar"><button class="btn pri sm" data-act="saveraag">Save raag</button><button class="btn sm" data-act="cancelraag">Cancel</button></div></div>`
-  :`<div class="card"><h4>Raag ${esc(b.raag||'—')}${S.canWrite&&b.raag?'<button class="btn sm ghost" data-act="editraag">Edit</button>':''}</h4>${Object.values(r).some(Boolean)?`<dl class="rg">${r.thaat?`<dt>Thaat</dt><dd>${esc(r.thaat)}</dd>`:''}${r.jati?`<dt>Jati</dt><dd>${esc(r.jati)}</dd>`:''}${r.aaroh?`<dt>Aaroh</dt><dd>${lineHTML(r.aaroh)}</dd>`:''}${r.avroh?`<dt>Avroh</dt><dd>${lineHTML(r.avroh)}</dd>`:''}${r.pakad?`<dt>Pakad</dt><dd>${lineHTML(r.pakad)}</dd>`:''}${r.vadi||r.samvadi?`<dt>Vadi / samvadi</dt><dd>${esc(r.vadi||'—')} / ${esc(r.samvadi||'—')}</dd>`:''}${r.samay?`<dt>Samay</dt><dd>${esc(r.samay)}</dd>`:''}</dl>${r.notes?`<p class="pre" style="margin-top:8px">${esc(r.notes)}</p>`:''}`:`<p class="empty-note">Aaroh, avroh and pakad for ${esc(b.raag||'this raag')} — shared by every bandish in it.</p>`}</div>`;
+  :`<div class="card"><h4>Raag ${esc(b.raag||'—')}${S.canWrite&&b.raag?'<button class="btn sm ghost" data-act="editraag">Edit</button>':''}</h4>${Object.values(r).some(Boolean)?`<dl class="rg">${r.thaat?`<dt>Thaat</dt><dd>${esc(r.thaat)}</dd>`:''}${r.jati?`<dt>Jati</dt><dd>${esc(r.jati)}</dd>`:''}${r.aaroh?`<dt>Aaroh</dt><dd>${lineHTML(r.aaroh)}</dd>`:''}${r.avroh?`<dt>Avroh</dt><dd>${lineHTML(r.avroh)}</dd>`:''}${r.pakad?`<dt>Pakad</dt><dd>${lineHTML(r.pakad)}</dd>`:''}${r.vadi||r.samvadi?`<dt>Vadi / samvadi</dt><dd>${esc(r.vadi||'—')} / ${esc(r.samvadi||'—')}</dd>`:''}${r.samay?`<dt>Samay</dt><dd>${esc(r.samay)}</dd>`:''}${raagPrahar(b.raag)!=null?`<dt>Prahar</dt><dd>${esc(praharText(raagPrahar(b.raag)))}</dd>`:''}</dl>${r.notes?`<p class="pre" style="margin-top:8px">${esc(r.notes)}</p>`:''}`:`<p class="empty-note">Aaroh, avroh and pakad for ${esc(b.raag||'this raag')} — shared by every bandish in it.</p>`}</div>`;
   return `<article><div class="dhead"><div class="crumb">${esc([b.raag&&'Raag '+b.raag,T.name+' ('+T.n+')',b.laya,b.type].filter(Boolean).join(' · '))}</div><h1>${esc(b.title||'Untitled')}</h1>
   <div class="chips"><span class="tag">${esc(STAT[b.status]||'New')}</span><span>Last sung ${ago(d)}</span>${b.composer?`<span>Composer: ${esc(b.composer)}</span>`:''}${b.learnedFrom?`<span>From ${esc(b.learnedFrom)}${b.lessonDate?', '+esc(fmtD(b.lessonDate)):''}</span>`:''}${link}${(b.tags||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div></div>
   <div class="tools">
@@ -397,6 +420,7 @@ function detailHTML(b){
    <button class="btn sm${S.theka?' on':''}" data-act="theka">Theka</button>
    <button class="btn sm" data-z="-1" aria-label="Smaller notation">A−</button><button class="btn sm" data-z="1" aria-label="Larger notation">A+</button>
    <button class="btn sm" data-act="focus">${document.body.classList.contains('focus')?'Exit focus':'Focus'}</button>
+   <button class="btn sm" data-act="print">Print</button>
    ${S.canWrite?'<button class="btn sm" data-act="edit">Edit</button>':''}
   </div>
   <div class="tabs" role="tablist"><button role="tab" class="tb${S.tab==='notation'?' on':''}" data-tab="notation" aria-selected="${S.tab==='notation'}">Notation</button><button role="tab" class="tb${S.tab==='lyrics'?' on':''}" data-tab="lyrics" aria-selected="${S.tab==='lyrics'}">Lyrics</button></div>
@@ -404,6 +428,7 @@ function detailHTML(b){
   <div class="cards">
    ${b.notes?`<div class="card"><h4>Guru's instructions</h4><p class="pre">${esc(b.notes)}</p></div>`:''}
    ${raagCard}
+   ${recCard()}
    <div class="card"><h4>Riyaz log</h4><div>${(b.log||[]).length} sessions · last ${ago(d)}</div><div class="log">${[...(b.log||[])].sort().reverse().slice(0,24).map(x=>`<span>${esc(fmtD(x))}</span>`).join('')}</div></div></div></article>`;
 }
 function editHTML(b){
@@ -444,10 +469,11 @@ function render(){
   if(S.sel&&!b&&S.loaded){S.sel=null}
   S.mode=b?'detail':'home';
   v.innerHTML=b?detailHTML(b):(S.loaded?homeHTML():'<p class="empty-note">Opening your bahi…</p>');
+  if(b)loadRecs();
   if(P.on){if(P.id==='home'?S.mode!=='home':(!b||b.id!==P.id))stop();else P.cells=[...document.querySelectorAll(`.cell[data-s="${P.si}"]`)]}
 }
 function openEdit(b){stop();S.editing=b;S.sel=b._new?S.sel:b.id;renderList();document.body.classList.add('v-main');document.body.classList.remove('v-list','focus');$('#view').innerHTML=editHTML(b);preview();let t;$('#nt').addEventListener('input',()=>{clearTimeout(t);t=setTimeout(preview,180)});$('#ef [name=taal]').addEventListener('change',preview);window.scrollTo(0,0)}
-function go(id){stop();S.sel=id;S.editing=null;S.raagEdit=false;try{history.replaceState(null,'',id?'#b-'+id:'#home')}catch(e){}render();window.scrollTo(0,0)}
+function go(id){stop();recStop();S.sel=id;S.editing=null;S.raagEdit=false;try{history.replaceState(null,'',id?'#b-'+id:'#home')}catch(e){}render();window.scrollTo(0,0)}
 
 /* ---------- taal player ---------- */
 const P={on:false,ac:null,si:0,k:0,next:0,q:[],cells:[],total:16,iv:0,raf:0,id:null,n:16,T:null};
@@ -460,12 +486,29 @@ const bpmKey=()=>S.sel?'bpm-'+S.sel:'bpm-home-'+S.htaal;
 function playerHTML(T,bpm){
   return `<div class="player"><button class="btn sm pri" id="play" aria-label="Play or stop the taal">${P.on?'■ Stop':playLbl()}</button><button class="btn sm ghost" data-bpm="-5" aria-label="Slower">−</button><input id="bpm" type="number" min="10" max="600" value="${bpm}" aria-label="Matras per minute"><button class="btn sm ghost" data-bpm="5" aria-label="Faster">+</button><small>bpm</small><span class="beat" id="beat">${T.n} matra</span></div>
   <select id="snd" class="mini" aria-label="Sound"><option value="tabla"${S.sound==='tabla'?' selected':''}>Tabla</option><option value="click"${S.sound==='click'?' selected':''}>Click</option></select>
-  <select id="sa" class="mini" aria-label="Tabla tuned to Sa"${S.sound==='tabla'?'':' hidden'}>${NOTES.map((x,i)=>`<option value="${i}"${i===S.sa?' selected':''}>Sa = ${x}</option>`).join('')}</select>`;
+  <select id="sa" class="mini" aria-label="Sa for tabla and tanpura">${NOTES.map((x,i)=>`<option value="${i}"${i===S.sa?' selected':''}>Sa = ${x}</option>`).join('')}</select>
+  <button class="btn sm${S.fill==='auto'?' on':''}" id="fillbtn" title="At slow laya, softly fill the gaps between matras"${S.sound==='tabla'?'':' hidden'}>Vilambit fill${S.fill==='auto'?'':': off'}</button>
+  <span class="tpgrp"><button class="btn sm${TP.on?' on':''}" id="tpbtn" aria-pressed="${TP.on}">${TP.on?'■ Tanpura':'▶ Tanpura'}</button><select id="tpstr" class="mini" aria-label="Tanpura first string">${[['P','Pa'],['M','Ma'],['N','Ni'],['S','Sa']].map(([k,l])=>`<option value="${k}"${k===S.tpStr?' selected':''}>${l} Sa Sa Sa</option>`).join('')}</select><input id="tpvol" type="range" min="0" max="100" value="${S.tpVol}" aria-label="Tanpura volume"></span>`;
 }
+/* tanpura: four plucked strings (first string, Sa, Sa, low Sa), each a stack of harmonics whose upper partials bloom late, like the jawari buzz */
+const TP={on:false,iv:0,next:0,i:0};
+const tpGain=()=>Math.pow(S.tpVol/100,1.6)*.55;
+function tpInit(){const a=P.ac;if(TP.ac===a)return;TP.ac=a;TP.g=a.createGain();TP.g.gain.value=tpGain();TP.g.connect(a.destination)}
+function pluck(t,f,len){const a=TP.ac,lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(5200,t);lp.frequency.exponentialRampToValueAtTime(1500,t+len);lp.connect(TP.g);
+  for(let n=1;n<=12;n++){const o=a.createOscillator(),g=a.createGain(),amp=.2/Math.pow(n,.85);o.frequency.value=f*n*(1+(Math.random()-.5)*.0018);
+    g.gain.setValueAtTime(.0001,t);
+    if(n<=2)g.gain.exponentialRampToValueAtTime(amp,t+.012);else{g.gain.exponentialRampToValueAtTime(amp*.35,t+.012);g.gain.exponentialRampToValueAtTime(amp,t+.12+n*.045)}
+    g.gain.exponentialRampToValueAtTime(.0001,t+len*(n>6?.75:1));o.connect(g).connect(lp);o.start(t);o.stop(t+len+.05)}}
+function tpSchedule(){const a=TP.ac;if(!a)return;const sa=saHz()/2,first={P:.75,M:2/3,N:15/16,S:.5}[S.tpStr]||.75;
+  const strs=[[sa*first,4.4,1.15],[sa,4.2,1.15],[sa,4.2,1.15],[sa/2,5.2,1.6]];
+  while(TP.next<a.currentTime+.6){const[f,len,gap]=strs[TP.i];pluck(TP.next,f,len);TP.next+=gap;TP.i=(TP.i+1)%4}}
+function tpStart(){if(!audio())return;tpInit();TP.g.gain.value=tpGain();TP.on=true;TP.i=0;TP.next=P.ac.currentTime+.08;tpSchedule();TP.iv=setInterval(tpSchedule,150);tpBtn()}
+function tpStop(){TP.on=false;clearInterval(TP.iv);if(TP.g){const old=TP.g,a=TP.ac;old.gain.setTargetAtTime(.0001,a.currentTime,.25);setTimeout(()=>{try{old.disconnect()}catch(e){}},1500);TP.ac=null;TP.g=null}tpBtn()}
+function tpBtn(){const b=$('#tpbtn');if(b){b.classList.toggle('on',TP.on);b.textContent=TP.on?'■ Tanpura':'▶ Tanpura';b.setAttribute('aria-pressed',TP.on)}}
 /* tabla: dayan (right, tuned to Sa) + bayan (left, bass), built from oscillators and noise */
 const TB={};
 function tbInit(){const ac=P.ac;if(TB.ac===ac)return;TB.ac=ac;const n=ac.sampleRate,buf=ac.createBuffer(1,n,n),d=buf.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;TB.noise=buf;
-  TB.out=ac.createDynamicsCompressor();TB.out.threshold.value=-16;TB.out.ratio.value=4;const g=ac.createGain();g.gain.value=.95;TB.out.connect(g).connect(ac.destination)}
+  TB.out=ac.createDynamicsCompressor();TB.out.threshold.value=-16;TB.out.ratio.value=4;const g=ac.createGain();g.gain.value=.95;TB.out.connect(g).connect(ac.destination);TB.master=g}
 function env(t,pk,dec){const g=TB.ac.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(pk,.0002),t+.004);g.gain.exponentialRampToValueAtTime(.0001,t+dec);return g}
 function tone(t,f,pk,dec,type,f2){const o=TB.ac.createOscillator();o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+Math.min(dec,.22));o.connect(env(t,pk,dec)).connect(TB.out);o.start(t);o.stop(t+dec+.05)}
 function hiss(t,pk,dec,type,fq,q){const s=TB.ac.createBufferSource();s.buffer=TB.noise;const f=TB.ac.createBiquadFilter();f.type=type;f.frequency.value=fq;f.Q.value=q||1;s.connect(f).connect(env(t,pk,dec)).connect(TB.out);s.start(t,Math.random()*.5);s.stop(t+dec+.05)}
@@ -481,11 +524,16 @@ const STK={
 const BOL={dha:['na','ge'],dhin:['tin','ge'],dhi:['tin','ge'],din:['tin','ge'],dhe:['ti','ge'],na:['na'],ne:['na'],ta:['na'],tin:['tin'],di:['tin'],tu:['tu'],tun:['tu'],ti:['ti'],te:['ti'],tit:['ti'],ra:['ra'],re:['ra'],ki:['ke'],ke:['ke'],ka:['ke'],kat:['ke'],kit:['ke'],ge:['ge'],ga:['ge'],gi:['ge']};
 const strokes=tok=>tok==='-'?['-']:(tok.match(/-|[A-Z][a-z]*/g)||[tok]);
 function tabla(t,m,dur){const tok=P.th[m]||'-',st=strokes(tok),k=kind(m),v=k==='sam'?1.15:k==='beat'?.85:1;
-  st.forEach((b,i)=>{const ks=BOL[b.toLowerCase()];if(ks)ks.forEach(x=>STK[x](t+i*dur/st.length,i?v*.8:v))})}
+  const slow=S.fill==='auto'&&dur>=.85; // vilambit: about 70 bpm or slower
+  // at slow laya the first stroke sits on the matra and the rest are played quickly in its second half
+  const at=i=>!slow||st.length<2?i*dur/st.length:i===0?0:dur*(.5+(i-1)*.5/(st.length-1));
+  st.forEach((b,i)=>{const ks=BOL[b.toLowerCase()];if(ks)ks.forEach(x=>STK[x](t+at(i),i?v*.8:v))});
+  if(slow&&st.length===1&&tok!=='-'){STK.ti(t+dur*.5,.38);if(dur>=1.6){STK.ra(t+dur*.25,.22);STK.ra(t+dur*.75,.28)}}}
+function audio(){try{P.ac=P.ac||new (window.AudioContext||window.webkitAudioContext)();P.ac.resume();return P.ac}catch(e){toast('Audio is not available here.');return null}}
 function bpmNow(){const x=+($('#bpm')?.value)||120;return Math.min(600,Math.max(10,x))}
 function start(si,key){
   const b=key?null:S.items.find(x=>x.id===S.sel);const T=key?TAALS[key]:b&&tx(b);if(!T)return;stop();
-  try{P.ac=P.ac||new (window.AudioContext||window.webkitAudioContext)();P.ac.resume()}catch(e){toast('Audio is not available here.');return}
+  if(!audio())return;
   tbInit();P.T=T;P.th=T.th.split(' ');P.n=T.n;P.id=b?b.id:'home';P.si=si;P.cells=[...document.querySelectorAll(`.cell[data-s="${si}"]`)];P.total=P.cells.length||P.n;P.k=0;P.q=[];P.next=P.ac.currentTime+.1;P.on=true;
   P.iv=setInterval(()=>{while(P.next<P.ac.currentTime+.12){const m=P.k%P.n,dur=60/bpmNow();S.sound==='tabla'?tabla(P.next,m,dur):click(P.next,kind(m));P.q.push({t:P.next,k:P.k});P.next+=60/bpmNow();P.k=(P.k+1)%P.total}},25);
   const loop=()=>{if(!P.on)return;while(P.q.length&&P.q[0].t<=P.ac.currentTime){const e=P.q.shift();P.cells.forEach(c=>c.classList.remove('now'));const c=P.cells[e.k];if(c){c.classList.add('now');if(e.k%P.n===0)c.scrollIntoView({block:'nearest',behavior:'smooth'})}const bt=$('#beat');if(bt)bt.textContent=(e.k%P.n+1)+' / '+P.n}P.raf=requestAnimationFrame(loop)};loop();
@@ -493,9 +541,85 @@ function start(si,key){
 }
 function stop(){if(!P.on)return;P.on=false;clearInterval(P.iv);cancelAnimationFrame(P.raf);document.querySelectorAll('.cell.now').forEach(c=>c.classList.remove('now'));const pb=$('#play');if(pb)pb.textContent=playLbl();const bt=$('#beat');if(bt&&P.T)bt.textContent=P.n+' matra'}
 
+/* ---------- record and listen back (kept in this browser only) ---------- */
+const IDB={open(){if(this.p)return this.p;this.p=new Promise((res,rej)=>{const r=indexedDB.open('bb-recordings',1);r.onupgradeneeded=()=>{const st=r.result.createObjectStore('rec',{keyPath:'id',autoIncrement:true});st.createIndex('bid','bid')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});return this.p},
+  async run(mode,fn){const d=await this.open();return new Promise((res,rej)=>{const t=d.transaction('rec',mode),q=fn(t.objectStore('rec'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})},
+  add(r){return this.run('readwrite',st=>st.add(r))},del(id){return this.run('readwrite',st=>st.delete(id))},list(bid){return this.run('readonly',st=>st.index('bid').getAll(bid))}};
+const REC={on:false,urls:[]};
+const fmtT=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+async function recStart(){
+  const b=S.items.find(x=>x.id===S.sel);if(!b)return;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){toast('Recording isn’t available in this browser.');return}
+  let mic;try{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}catch(e){toast('Microphone permission was not given.');return}
+  let stream=mic,nodes=[];REC.dest=null;
+  if(S.recMix&&audio()){const a=P.ac;tbInit();const dest=a.createMediaStreamDestination(),src=a.createMediaStreamSource(mic);src.connect(dest);TB.master.connect(dest);if(TP.g)TP.g.connect(dest);REC.dest=dest;nodes=[src];stream=dest.stream}
+  let mr;try{mr=new MediaRecorder(stream)}catch(e){mic.getTracks().forEach(t=>t.stop());toast('Recording isn’t available in this browser.');return}
+  Object.assign(REC,{on:true,mr,mic,nodes,bid:b.id,chunks:[],t0:Date.now()});
+  mr.ondataavailable=e=>{if(e.data&&e.data.size)REC.chunks.push(e.data)};
+  mr.onstop=async()=>{
+    const blob=new Blob(REC.chunks,{type:mr.mimeType||'audio/webm'}),dur=(Date.now()-REC.t0)/1000;
+    REC.mic.getTracks().forEach(t=>t.stop());REC.nodes.forEach(n=>{try{n.disconnect()}catch(e){}});
+    if(REC.dest){try{TB.master&&TB.master.disconnect(REC.dest)}catch(e){}try{TP.g&&TP.g.disconnect(REC.dest)}catch(e){}REC.dest=null}
+    try{await IDB.add({bid:REC.bid,at:Date.now(),dur,type:blob.type,blob});
+      const all=await IDB.list(REC.bid);all.sort((x,y)=>y.at-x.at).slice(20).forEach(r=>IDB.del(r.id));toast('Recording saved')}
+    catch(e){toast('Could not keep the recording in this browser.')}
+    loadRecs()};
+  mr.start(1000);recUi();REC.tick=setInterval(recUi,500);
+}
+function recStop(){if(!REC.on)return;REC.on=false;clearInterval(REC.tick);try{REC.mr.stop()}catch(e){}recUi()}
+function recUi(){const b=$('#recbtn');if(!b)return;b.classList.toggle('rec',REC.on);b.textContent=REC.on?'■ Stop '+fmtT((Date.now()-REC.t0)/1000):'● Record'}
+async function loadRecs(){
+  const box=$('#reclist');if(!box||!S.sel)return;
+  let list=[];try{list=await IDB.list(S.sel)}catch(e){box.innerHTML='<p class="empty-note">Recordings can’t be kept in this browser.</p>';return}
+  const box2=$('#reclist');if(!box2)return;
+  const oldUrls=REC.urls;REC.urls=[];setTimeout(()=>oldUrls.forEach(u=>URL.revokeObjectURL(u)),1000);list.sort((x,y)=>y.at-x.at);
+  if(!list.length){box2.innerHTML='<p class="empty-note">No recordings yet. Press ● Record, sing, then press Stop to listen back.</p>';return}
+  const b=S.items.find(x=>x.id===S.sel),base=String((b&&b.title)||'bandish').replace(/[^A-Za-z0-9ऀ-ॿ]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'bandish';
+  box2.innerHTML=list.map(r=>{
+    const u=URL.createObjectURL(r.blob);REC.urls.push(u);
+    const d=new Date(r.at),ext=/mp4|m4a|aac/.test(r.type)?'m4a':/ogg/.test(r.type)?'ogg':'webm';
+    const label=d.toLocaleDateString(undefined,{day:'numeric',month:'short'})+', '+d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+    const stamp=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+    return `<div class="rec"><div class="rech"><b>${esc(label)}</b><small>${fmtT(r.dur||0)}</small><a href="${u}" download="${esc(base)}-${stamp}.${ext}">Download</a><button class="btn sm ghost" data-recdel="${Number(r.id)}" aria-label="Delete recording">Delete</button></div><audio controls preload="metadata" src="${u}"></audio></div>`}).join('');
+}
+function recCard(){return `<div class="card recs"><h4>My recordings<button class="btn sm${REC.on?' rec':''}" id="recbtn">${REC.on?'■ Stop':'● Record'}</button></h4>
+  <label class="chk"><input type="checkbox" id="recmix"${S.recMix?' checked':''}> Include tabla and tanpura in the recording (best with headphones)</label>
+  <div id="reclist"><p class="empty-note">Loading…</p></div><small class="empty-note">Kept only in this browser on this device; the last 20 per bandish.</small></div>`}
+
+/* ---------- raags for this time of day ---------- */
+const PRAHAR=[['1st prahar of the day','6–9 am'],['2nd prahar of the day','9 am–12 noon'],['3rd prahar of the day','12–3 pm'],['4th prahar of the day','3–6 pm'],['1st prahar of the night','6–9 pm'],['2nd prahar of the night','9 pm–12 midnight'],['3rd prahar of the night','12–3 am'],['4th prahar of the night','3–6 am']];
+const RAAG_TIME={0:'Bhairav, Ahir Bhairav, Ramkali',1:'Todi, Alhaiya Bilawal, Jaunpuri, Asavari, Deshkar',2:'Brindavani Sarang, Shuddh Sarang, Gaud Sarang, Bhimpalasi, Patdeep',3:'Multani, Madhuvanti, Marwa, Puriya Dhanashri, Shree',4:'Yaman, Bhupali, Hamsadhwani, Kedar, Hameer, Kamod, Chhayanat, Shuddh Kalyan, Puriya',5:'Durga, Khamaj, Desh, Bihag, Kafi, Jaijaivanti, Tilak Kamod, Rageshree, Tilang',6:'Bageshree, Malkauns, Darbari Kanada, Chandrakauns, Shankara, Adana',7:'Sohini, Paraj, Lalit',any:'Bhairavi, Pilu'};
+const rnorm=n=>String(n||'').toLowerCase().replace(/\b(raag|raga|rag)\b/g,'').replace(/[^a-z]/g,'');
+const RT={};Object.entries(RAAG_TIME).forEach(([k,v])=>v.split(', ').forEach(n=>RT[rnorm(n)]=k));
+Object.assign(RT,{bhoop:'4',bhoopali:'4',bhopali:'4',yamankalyan:'4',kalyan:'4',hansadhwani:'4',bageshri:'6',bageshwari:'6',malkosh:'6',darbari:'6',des:'5',jaijaiwanti:'5',bilawal:'1',miyankitodi:'1',gujaritodi:'1',bilaskhanitodi:'1',sarang:'2',bhimpalas:'2',ahirbhairo:'0',bhairo:'0'});
+const nowPrahar=()=>{const h=new Date().getHours();return h>=6?Math.floor((h-6)/3):6+Math.floor(h/3)};
+function raagPrahar(name){const c=S.raags[slug(name)];if(c&&c.prahar!=null&&c.prahar!=='')return String(c.prahar);const k=RT[rnorm(name)];return k==null?null:k}
+const praharText=k=>k==='any'?'Any time':PRAHAR[+k]?PRAHAR[+k][0]+' ('+PRAHAR[+k][1]+')':'';
+function hourHTML(){
+  const k=String(nowPrahar()),mine=S.items.filter(b=>raagPrahar(b.raag)===k);
+  return `<div class="hour"><div class="crumb">Now · ${PRAHAR[+k][0]}, ${PRAHAR[+k][1]}</div><h2>For this hour</h2>
+  ${mine.length?`<div class="rev">${mine.slice(0,6).map(b=>`<button class="rv" data-id="${esc(b.id)}"><span class="crumb">${esc(b.raag)} · ${esc(tx(b).name)}</span><b>${esc(b.title||'Untitled')}</b><small>Last sung ${ago(since(b))}</small></button>`).join('')}</div>`:'<p class="empty-note">None of your bandishes is in a raag for this hour yet.</p>'}
+  <p class="empty-note">Raags of this hour: ${esc(RAAG_TIME[k])}. Times follow the common tradition; you can change a raag's prahar on its card.</p></div>`;
+}
+
+/* ---------- print view ---------- */
+function printBandish(b){
+  const r=S.raags[slug(b.raag)]||{},keep=S.mode;S.mode='print';
+  const nota=notationHTML(b.notation,b.taal),lyr=b.lyrics?lyricsHTML(b):'';S.mode=keep;
+  let pa=$('#printArea');if(!pa){pa=document.createElement('div');pa.id='printArea';document.body.appendChild(pa)}
+  pa.innerHTML=`<div class="crumb">${esc([b.raag&&'Raag '+b.raag,tx(b).name+' ('+tx(b).n+')',b.laya,b.type].filter(Boolean).join(' · '))}</div><h1>${esc(b.title||'Untitled')}</h1>
+   <p class="pmeta">${esc([b.composer&&'Composer: '+b.composer,b.learnedFrom&&'From '+b.learnedFrom].filter(Boolean).join(' · '))}</p>
+   <div class="nota" style="--z:.95">${nota}</div>
+   ${lyr?`<h2>Lyrics</h2>${lyr}`:''}
+   ${r.aaroh||r.avroh||r.pakad?`<h2>Raag ${esc(b.raag)}</h2><dl class="rg">${r.aaroh?`<dt>Aaroh</dt><dd>${lineHTML(r.aaroh)}</dd>`:''}${r.avroh?`<dt>Avroh</dt><dd>${lineHTML(r.avroh)}</dd>`:''}${r.pakad?`<dt>Pakad</dt><dd>${lineHTML(r.pakad)}</dd>`:''}${r.vadi||r.samvadi?`<dt>Vadi / samvadi</dt><dd>${esc(r.vadi||'—')} / ${esc(r.samvadi||'—')}</dd>`:''}</dl>`:''}
+   ${b.notes?`<h2>Guru's instructions</h2><p class="pre">${esc(b.notes)}</p>`:''}`;
+  setTimeout(()=>{try{window.print()}catch(e){toast('Printing isn’t available here.')}},60);
+}
+
 /* ---------- actions ---------- */
 async function act(a,el){
   const b=S.items.find(x=>x.id===S.sel);
+  if(a==='print'&&b){printBandish(b);return}
   if(a==='signin'){AUTH&&AUTH.signIn();return}
   if(a==='add'){openEdit({_new:true,taal:'teentaal',laya:'Madhya',status:'learning',learnedFrom:'Harshad Kamble (Swargyan)',lessonDate:today(),tags:[],log:[]});return}
   if(a==='edit'&&b){openEdit({...b});return}
@@ -538,11 +662,12 @@ function importDlg(){
 
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-act],[data-id],[data-play],[data-bpm],[data-z],[data-tab]');if(!t)return;
+  const t=e.target.closest('[data-act],[data-id],[data-play],[data-bpm],[data-z],[data-tab],[data-recdel]');if(!t)return;
   if(t.dataset.act)return act(t.dataset.act,t);
   if(t.dataset.tab){S.tab=t.dataset.tab;ls('tab',S.tab);stop();render();return}
   if(t.dataset.id)return go(t.dataset.id);
   if(t.dataset.play)return start(+t.dataset.play);
+  if(t.dataset.recdel){IDB.del(+t.dataset.recdel).then(loadRecs);return}
   if(t.dataset.bpm){const i=$('#bpm');i.value=Math.min(600,Math.max(10,(+i.value||120)+ +t.dataset.bpm));ls(bpmKey(),i.value);return}
   if(t.dataset.z){S.zoom=Math.min(2.2,Math.max(.6,Math.round((S.zoom+ +t.dataset.z*.15)*100)/100));ls('zoom',S.zoom);const n=$('.nota')||$('.lyr');if(n)n.style.setProperty('--z',S.zoom)}
 });
@@ -550,9 +675,16 @@ const toggle=()=>P.on?stop():S.mode==='home'?start('t',S.htaal):start(0);
 document.addEventListener('click',e=>{if(e.target.id==='play')toggle()});
 document.addEventListener('change',e=>{const id=e.target.id;
   if(id==='bpm')ls(bpmKey(),bpmNow());
-  else if(id==='snd'){S.sound=e.target.value;ls('sound',S.sound);const sa=$('#sa');if(sa)sa.hidden=S.sound!=='tabla';if(!P.on){const pb=$('#play');if(pb)pb.textContent=playLbl()}}
+  else if(id==='snd'){S.sound=e.target.value;ls('sound',S.sound);const fb=$('#fillbtn');if(fb)fb.hidden=S.sound!=='tabla';if(!P.on){const pb=$('#play');if(pb)pb.textContent=playLbl()}}
   else if(id==='sa'){S.sa=+e.target.value;ls('sa',S.sa)}
+  else if(id==='tpstr'){S.tpStr=e.target.value;ls('tpstr',S.tpStr)}
+  else if(id==='recmix'){S.recMix=e.target.checked;ls('recmix',S.recMix?'1':'0')}
   else if(id==='htaal'){stop();S.htaal=e.target.value;ls('htaal',S.htaal);render()}});
+document.addEventListener('input',e=>{if(e.target.id==='tpvol'){S.tpVol=+e.target.value;ls('tpvol',S.tpVol);if(TP.g)TP.g.gain.setTargetAtTime(tpGain(),TP.ac.currentTime,.05)}});
+document.addEventListener('click',e=>{const id=e.target.closest('button')?.id;
+  if(id==='tpbtn')TP.on?tpStop():tpStart();
+  else if(id==='fillbtn'){S.fill=S.fill==='auto'?'off':'auto';ls('fill',S.fill);const b=$('#fillbtn');b.classList.toggle('on',S.fill==='auto');b.textContent='Vilambit fill'+(S.fill==='auto'?'':': off')}
+  else if(id==='recbtn')REC.on?recStop():recStart();});
 $('#dlg').addEventListener('click',e=>{if(e.target.id==='dlg')closeDlg()});
 $('#homebtn').onclick=()=>go(null);
 $('#back').onclick=()=>{if(S.editing){act('cancel');return}go(null);document.body.classList.add('v-list');document.body.classList.remove('v-main')};
