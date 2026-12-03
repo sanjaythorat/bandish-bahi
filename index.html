@@ -212,6 +212,8 @@ const EDITOR_EMAILS=['you@gmail.com'];
 const FB_VER='12.19.0';
 // Gemini model used to read notation photos (Firebase AI Logic). Change it here if Firebase retires this model.
 const AI_MODEL='gemini-3.8-flash';
+// App Check (protects your Gemini allowance). Paste the reCAPTCHA Enterprise site key between the quotes; leave empty to skip.
+const APP_CHECK_SITE_KEY='6Lf0fj4uAAAAAO_iPnjGEdjgiPiyXw_oHEBaAwLI';
 /* ======================================================================= */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -825,6 +827,7 @@ async function firebaseBoot(){
   const base='https://www.gstatic.com/firebasejs/'+FB_VER+'/';
   const [A,Au,F]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js'),import(base+'firebase-firestore.js')]);
   const app=A.initializeApp(FIREBASE_CONFIG);FBX={app,base};
+  if(APP_CHECK_SITE_KEY){try{const AC=await import(base+'firebase-app-check.js');AC.initializeAppCheck(app,{provider:new AC.ReCaptchaEnterpriseProvider(APP_CHECK_SITE_KEY),isTokenAutoRefreshEnabled:true})}catch(e){console.error('App Check',e)}}
   let fs;try{fs=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})})}catch(e){fs=F.getFirestore(app)}
   const auth=Au.getAuth(app);
   const fdb={
