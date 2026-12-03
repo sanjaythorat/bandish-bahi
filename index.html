@@ -174,7 +174,7 @@ body.v-main .side{display:none}body.v-list .main{display:none}.back{display:inli
 }
 .aibox{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;background:var(--goldbg);border-radius:14px;padding:14px 16px;margin:4px 0 18px}
 .aitext{flex:1 1 260px}.aitext b{display:block}.aitext small{color:var(--mute);font-size:13px}
-#aibtn{cursor:pointer}#aibtn.busy{opacity:.6;pointer-events:none}
+#aibtn{cursor:pointer}#aistat.aierr{color:var(--red);flex-basis:100%;font-size:14px;overflow-wrap:anywhere}#aibtn.busy{opacity:.6;pointer-events:none}
 .aidoubt{flex-basis:100%;font-size:14px;background:var(--bg);border-radius:10px;padding:10px 14px}.aidoubt ul{margin:6px 0 0;padding-left:20px}
 @media(prefers-reduced-motion:reduce){.cell,.toast{transition:none}}
 </style></head><body class="v-list">
@@ -236,7 +236,7 @@ const STAT={new:'New',learning:'Learning',polishing:'Polishing',ready:'Ready'};
 const SW={S:['S','सा',0,0],r:['R','रे',1,0],R:['R','रे',0,0],g:['G','ग',1,0],G:['G','ग',0,0],m:['M','म',0,0],M:['M','म',0,1],P:['P','प',0,0],d:['D','ध',1,0],D:['D','ध',0,0],n:['N','नि',1,0],N:['N','नि',0,0]};
 const S={items:[],raags:{},sel:null,editing:null,canWrite:true,mode:'loading',script:ls('script')||'dev',theka:ls('theka')==='1',zoom:+(ls('zoom')||1),q:'',fr:'',fs:'',srt:ls('srt')||'revisit',raagEdit:false,loaded:false,tab:ls('tab')==='lyrics'?'lyrics':'notation',sound:ls('sound')==='click'?'click':'tabla',sa:+(ls('sa')??1),htaal:TAALS[ls('htaal')]?ls('htaal'):'teentaal',fill:ls('fill')==='off'?'off':'auto',tpStr:ls('tpstr')||'P',tpVol:+(ls('tpvol')??55),recMix:ls('recmix')==='1'};
 let db=null,toastT;
-const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2600)};
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),5200)};
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const dnum=s=>{const[y,m,d]=s.split('-').map(Number);return Math.round(new Date(y,m-1,d)/864e5)};
 const lastP=b=>(b.log&&b.log.length)?[...b.log].sort().pop():null;
@@ -670,12 +670,13 @@ function fileToB64(file){
     const fr=new FileReader();fr.onload=()=>res({data:String(fr.result).split(',')[1],mime:file.type||'image/jpeg'});fr.onerror=()=>rej(fr.error);fr.readAsDataURL(file);
   });
 }
-function aiErr(e){const m=String((e&&e.message)||e||'');
-  if(/quota|429|RESOURCE_EXHAUSTED|rate/i.test(m))return 'The free AI limit is used up for now. Try again later or tomorrow.';
-  if(/api-not-enabled|has not been used|SERVICE_DISABLED|PERMISSION_DENIED|403/i.test(m))return 'Gemini refused the request. Check that AI Logic is enabled in the Firebase console (and App Check, if on, allows this site).';
-  if(/too large|payload|413/i.test(m))return 'That file is too large. Try a photo of a single page.';
-  if(/fetch|network|Failed to/i.test(m))return 'Could not reach Gemini. Check your connection and try again.';
-  return 'Could not read the photo: '+m.slice(0,140)}
+function aiErr(e){const m=String((e&&e.message)||e||''),t=m+' '+String((e&&(e.code||e.status))||'');let hint='';
+  if(/\b429\b|RESOURCE_EXHAUSTED|quota/i.test(t))hint='The free AI limit seems to be used up for now. ';
+  else if(/\b404\b|NOT_FOUND|not found|is not supported/i.test(t))hint='Gemini does not recognise the model set in the page (AI_MODEL). ';
+  else if(/api-not-enabled|SERVICE_DISABLED|has not been used|PERMISSION_DENIED|\b403\b|app-check|appcheck/i.test(t))hint='Gemini refused the request. Check that AI Logic is enabled for this project (and App Check, if on, allows this site). ';
+  else if(/too large|payload|\b413\b/i.test(t))hint='That file is too large. Try a photo of a single page. ';
+  else if(/Failed to fetch|NetworkError|network/i.test(t))hint='Could not reach Gemini. Check your connection. ';
+  return hint+'Details: '+m.slice(0,300)}
 function aiFill(o){
   const f=$('#ef'),nt=$('#nt');if(!f||!nt||!o||typeof o!=='object')return;
   const fresh=(S.editing&&S.editing._new)||!nt.value.trim();
@@ -698,7 +699,7 @@ async function aiRead(file){
   if(file.size>18e6){toast('That file is too large. Try a photo of a single page.');return}
   const btn=$('#aibtn');if(btn)btn.classList.add('busy');
   try{
-    set('Preparing the photo…');
+    {const x=$('#aistat');if(x)x.classList.remove('aierr')}set('Preparing the photo…');
     const {data,mime}=await fileToB64(file);
     set('Reading the notation… this can take up to a minute.');
     const AI=await import(FBX.base+'firebase-ai.js');
@@ -707,7 +708,7 @@ async function aiRead(file){
     const res=await model.generateContent([AI_PROMPT,{inlineData:{data,mimeType:mime}}]);
     let out;try{out=JSON.parse(res.response.text().trim().replace(/^```(?:json)?\s*|\s*```$/g,''))}catch(e){throw new Error('The reply could not be understood. Try again, or use a clearer photo.')}
     aiFill(out);set('Done. Check every line against the photo, then save.');
-  }catch(e){console.error(e);set('');toast(aiErr(e))}
+  }catch(e){console.error(e);const msg=aiErr(e);set(msg);const x=$('#aistat');if(x)x.classList.add('aierr');toast('Could not read the photo. See the message by the button.')}
   finally{const b=$('#aibtn');if(b)b.classList.remove('busy');const fi=$('#aifile');if(fi)fi.value=''}
 }
 function aiBox(){
