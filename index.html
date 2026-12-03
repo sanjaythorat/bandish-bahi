@@ -212,6 +212,8 @@ const EDITOR_EMAILS=['you@gmail.com'];
 const FB_VER='12.19.0';
 // Gemini model used to read notation photos (Firebase AI Logic). Change it here if Firebase retires this model.
 const AI_MODEL='gemini-3.8-flash';
+// Used automatically if the main model is busy or unavailable.
+const AI_FALLBACK_MODEL='gemini-3.5-flash-lite';
 // App Check (protects your Gemini allowance). Paste the reCAPTCHA Enterprise site key between the quotes; leave empty to skip.
 const APP_CHECK_SITE_KEY='6Lf0fj4uAAAAAO_iPnjGEdjgiPiyXw_oHEBaAwLI';
 /* ======================================================================= */
@@ -674,6 +676,7 @@ function fileToB64(file){
 }
 function aiErr(e){const m=String((e&&e.message)||e||''),t=m+' '+String((e&&(e.code||e.status))||'');let hint='';
   if(/\b429\b|RESOURCE_EXHAUSTED|quota/i.test(t))hint='The free AI limit seems to be used up for now. ';
+  else if(/\b(500|502|503|504)\b|high demand|overloaded|UNAVAILABLE/i.test(t))hint='Gemini is overloaded right now (both models were tried). Please try again in a few minutes. ';
   else if(/\b404\b|NOT_FOUND|not found|is not supported/i.test(t))hint='Gemini does not recognise the model set in the page (AI_MODEL). ';
   else if(/api-not-enabled|SERVICE_DISABLED|has not been used|PERMISSION_DENIED|\b403\b|app-check|appcheck/i.test(t))hint='Gemini refused the request. Check that AI Logic is enabled for this project (and App Check, if on, allows this site). ';
   else if(/too large|payload|\b413\b/i.test(t))hint='That file is too large. Try a photo of a single page. ';
@@ -706,8 +709,18 @@ async function aiRead(file){
     set('Reading the notation… this can take up to a minute.');
     const AI=await import(FBX.base+'firebase-ai.js');
     const ai=AI.getAI(FBX.app,{backend:new AI.GoogleAIBackend()});
-    const model=AI.getGenerativeModel(ai,{model:AI_MODEL,generationConfig:{responseMimeType:'application/json',temperature:.1}});
-    const res=await model.generateContent([AI_PROMPT,{inlineData:{data,mimeType:mime}}]);
+    const busy=e=>/\b(500|502|503|504)\b|high demand|overloaded|UNAVAILABLE|INTERNAL|try again later/i.test(String((e&&e.message)||e));
+    const wait=ms=>new Promise(r=>setTimeout(r,ms));
+    const tries=[[AI_MODEL,0],[AI_MODEL,4000],[AI_FALLBACK_MODEL,0],[AI_FALLBACK_MODEL,6000]];
+    let res,lastErr;
+    for(const[name,delay]of tries){
+      if(delay){set(`Gemini is busy, trying again in ${delay/1000} seconds…`);await wait(delay)}
+      if(name!==AI_MODEL)set('Gemini is busy, trying the lighter model…');
+      try{const model=AI.getGenerativeModel(ai,{model:name,generationConfig:{responseMimeType:'application/json',temperature:.1}});
+        res=await model.generateContent([AI_PROMPT,{inlineData:{data,mimeType:mime}}]);break}
+      catch(e){lastErr=e;if(!busy(e))throw e}
+    }
+    if(!res)throw lastErr;
     let out;try{out=JSON.parse(res.response.text().trim().replace(/^```(?:json)?\s*|\s*```$/g,''))}catch(e){throw new Error('The reply could not be understood. Try again, or use a clearer photo.')}
     aiFill(out);set('Done. Check every line against the photo, then save.');
   }catch(e){console.error(e);const msg=aiErr(e);set(msg);const x=$('#aistat');if(x)x.classList.add('aierr');toast('Could not read the photo. See the message by the button.')}
