@@ -172,6 +172,10 @@ body.v-main .side{display:none}body.v-list .main{display:none}.back{display:inli
   .lyr .ls{border-left-color:#aaa}.lyr p{font-size:18px}.tk.meend{border-top-color:#000}
   @page{margin:14mm}
 }
+.aibox{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;background:var(--goldbg);border-radius:14px;padding:14px 16px;margin:4px 0 18px}
+.aitext{flex:1 1 260px}.aitext b{display:block}.aitext small{color:var(--mute);font-size:13px}
+#aibtn{cursor:pointer}#aibtn.busy{opacity:.6;pointer-events:none}
+.aidoubt{flex-basis:100%;font-size:14px;background:var(--bg);border-radius:10px;padding:10px 14px}.aidoubt ul{margin:6px 0 0;padding-left:20px}
 @media(prefers-reduced-motion:reduce){.cell,.toast{transition:none}}
 </style></head><body class="v-list">
 <header class="top">
@@ -206,6 +210,8 @@ const FIREBASE_CONFIG={apiKey:"AIzaSyCdn6kymaxmcblvaWW_YolmH9hAjL9798I",authDoma
 // While it still says 'you@gmail.com', everyone who signs in sees the edit buttons (the rules still block their saves).
 const EDITOR_EMAILS=['you@gmail.com'];
 const FB_VER='12.19.0';
+// Gemini model used to read notation photos (Firebase AI Logic). Change it here if Firebase retires this model.
+const AI_MODEL='gemini-3.8-flash';
 /* ======================================================================= */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -435,6 +441,7 @@ function editHTML(b){
   const o=(arr,v)=>arr.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('');
   const raags=[...new Set(S.items.map(x=>x.raag).filter(Boolean))].sort();
   return `<div><div class="crumb">${b._new?'New bandish':'Editing'}</div><h1>${esc(b.title||'New bandish')}</h1>
+  ${aiBox()}
   <form class="form" id="ef" autocomplete="off">
    <label class="wide">Title (first line of the bandish)<input class="in" name="title" required value="${esc(b.title)}" placeholder="e.g. Eri aali piya bina"></label>
    <label>Raag<input class="in" name="raag" list="rl" value="${esc(b.raag)}"><datalist id="rl">${raags.map(r=>`<option value="${esc(r)}">`).join('')}</datalist></label>
@@ -493,7 +500,7 @@ function playerHTML(T,bpm){
 /* tanpura: four plucked strings (first string, Sa, Sa, low Sa), each a stack of harmonics whose upper partials bloom late, like the jawari buzz */
 const TP={on:false,iv:0,next:0,i:0};
 const tpGain=()=>Math.pow(S.tpVol/100,1.6)*.55;
-function tpInit(){const a=P.ac;if(TP.ac===a)return;TP.ac=a;TP.g=a.createGain();TP.g.gain.value=tpGain();TP.g.connect(a.destination)}
+function tpInit(){const a=P.ac;if(TP.ac===a)return;TP.ac=a;TP.g=a.createGain();TP.g.gain.value=tpGain();TP.g.connect(a.destination);if(REC.on&&REC.dest)TP.g.connect(REC.dest)}
 function pluck(t,f,len){const a=TP.ac,lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(5200,t);lp.frequency.exponentialRampToValueAtTime(1500,t+len);lp.connect(TP.g);
   for(let n=1;n<=12;n++){const o=a.createOscillator(),g=a.createGain(),amp=.2/Math.pow(n,.85);o.frequency.value=f*n*(1+(Math.random()-.5)*.0018);
     g.gain.setValueAtTime(.0001,t);
@@ -616,6 +623,100 @@ function printBandish(b){
   setTimeout(()=>{try{window.print()}catch(e){toast('Printing isn’t available here.')}},60);
 }
 
+/* ---------- read notation from a photo (Firebase AI Logic + Gemini) ---------- */
+const AI_PROMPT=[
+'You transcribe one page of Hindustani classical vocal notation (Bhatkhande style, in Devanagari or English letters, printed or handwritten) into a notebook app.',
+'Return ONLY a JSON object with these keys:',
+'"title": the first line of the sthayi words, in Roman letters;',
+'"raag": the raag name in Roman letters as commonly spelled (e.g. Yaman, Bhupali, Kafi), or "";',
+'"taal": exactly one of teentaal, ektaal, jhaptaal, rupak, jhumra, tilwada, adachautaal, chautaal, sooltaal, deepchandi, keherwa, dadra (work it out from the taal name, or from the matras per avartan and the taal signs), or "";',
+'"laya": one of "Ati vilambit","Vilambit","Madhya vilambit","Madhya","Drut","Ati drut", or "";',
+'"type": one of "Bada khayal","Chhota khayal","Tarana","Dhrupad","Dhamar","Thumri","Dadra","Sargam geet","Lakshan geet","Bhajan","Natya sangeet","Alankar / palta","Other", or "";',
+'"composer": if written on the page, else "";',
+'"lyrics": the full words, with a line "Sthayi" before the sthayi words and a line "Antara" before the antara words (also "Sanchari"/"Abhog" if present), keeping the script used on the page;',
+'"notation": the swaras and bols in the app syntax below;',
+'"uncertain": a list of short notes about anything you could not read with confidence (which line and matra, and what the alternatives are). Use [] if none.',
+'',
+'APP NOTATION SYNTAX (follow exactly):',
+'- Swaras: S R G m P D N are shuddha (lowercase m = shuddha Ma). r g d n are komal Re, Ga, Dha, Ni (underlined in Bhatkhande). M (capital) = tivra Ma (vertical stroke above म).',
+'- Octave: prefix "." for mandra (dot below), e.g. .N .D ; suffix an apostrophe for taar (dot above), e.g. S\' R\'.',
+'- One token per matra, tokens separated by spaces. Several swaras sung in one matra (joined by an arc below in Bhatkhande) are written together with no space, e.g. NRGR or .NS.',
+'- "-" = the previous swara is held (avagraha ऽ or a dash). "_" = an empty matra.',
+'- Kan swar (small note written above and before a swara) goes in brackets just before it: (N)S. A meend can be marked with ~ inside a token: G~R.',
+'- "|" may separate vibhags but is optional.',
+'- Each section starts with a header line "# Sthayi", "# Antara", "# Sanchari", "# Abhog", or "# Taan 1" etc. If the section does not start on sam, add "@N" where N is the matra number (sam = 1) on which its first token falls, e.g. "# Sthayi @9". Use the taal signs printed under the columns (X = sam, 0 = khali, 2 3 4 = talis) to work out N.',
+'- After each line of swaras, write the bols for the same matras on the next line starting with ">", one syllable per matra, using ऽ (or -) where a vowel is held. Join two words in one matra with "_" (piya_ji). Keep the script used on the page.',
+'- Lines starting with "//" are short notes printed under a section; use them sparingly.',
+'',
+'Example for a Teentaal sthayi starting on matra 9:',
+'# Sthayi @9',
+'G - R S | .N R G M',
+'> e ऽ ri aa | li pi ya bi',
+'P - M G | R - S -',
+'> na ऽ ka ऽ | ha ऽ ni ऽ',
+'',
+'Rules: transcribe what is on the page; never invent swaras or words. Keep the number of tokens on each swara line equal to the number of syllables on its bol line. If a matra is unreadable, give your best reading and mention it in "uncertain".'
+].join('\n');
+function fileToB64(file){
+  return new Promise(async(res,rej)=>{
+    try{
+      if(/^image\//.test(file.type)&&window.createImageBitmap){
+        const bmp=await createImageBitmap(file),k=Math.min(1,2200/Math.max(bmp.width,bmp.height));
+        const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);
+        const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(bmp,0,0,c.width,c.height);
+        return res({data:c.toDataURL('image/jpeg',.9).split(',')[1],mime:'image/jpeg'});
+      }
+    }catch(e){}
+    const fr=new FileReader();fr.onload=()=>res({data:String(fr.result).split(',')[1],mime:file.type||'image/jpeg'});fr.onerror=()=>rej(fr.error);fr.readAsDataURL(file);
+  });
+}
+function aiErr(e){const m=String((e&&e.message)||e||'');
+  if(/quota|429|RESOURCE_EXHAUSTED|rate/i.test(m))return 'The free AI limit is used up for now. Try again later or tomorrow.';
+  if(/api-not-enabled|has not been used|SERVICE_DISABLED|PERMISSION_DENIED|403/i.test(m))return 'Gemini refused the request. Check that AI Logic is enabled in the Firebase console (and App Check, if on, allows this site).';
+  if(/too large|payload|413/i.test(m))return 'That file is too large. Try a photo of a single page.';
+  if(/fetch|network|Failed to/i.test(m))return 'Could not reach Gemini. Check your connection and try again.';
+  return 'Could not read the photo: '+m.slice(0,140)}
+function aiFill(o){
+  const f=$('#ef'),nt=$('#nt');if(!f||!nt||!o||typeof o!=='object')return;
+  const fresh=(S.editing&&S.editing._new)||!nt.value.trim();
+  const setIf=(name,val)=>{const el=f.elements[name];if(!el||val==null||String(val).trim()==='')return;if(!el.value.trim())el.value=String(val).trim()};
+  setIf('title',o.title);setIf('raag',o.raag);setIf('composer',o.composer);
+  if(fresh&&TAALS[o.taal])f.elements.taal.value=o.taal;
+  if(fresh&&LAYA.includes(o.laya))f.elements.laya.value=o.laya;
+  if(fresh&&TYPES.includes(o.type))f.elements.type.value=o.type;
+  const add=(el,val)=>{if(!el||!val||!String(val).trim())return;el.value=el.value.trim()?el.value.trim()+'\n\n'+String(val).trim():String(val).trim()};
+  add(f.elements.lyrics,o.lyrics);add(nt,o.notation);
+  const u=Array.isArray(o.uncertain)?o.uncertain.filter(Boolean).map(String):o.uncertain?[String(o.uncertain)]:[];
+  const box=$('#aidoubt');
+  if(box){box.hidden=!u.length;box.innerHTML=u.length?'<b>Check these against the photo</b><ul>'+u.map(x=>`<li>${esc(x)}</li>`).join('')+'</ul>':''}
+  if(u.length)add(f.elements.notes,'Transcription doubts (from the photo reader):\n- '+u.join('\n- '));
+  preview();
+}
+async function aiRead(file){
+  if(!file)return;const set=t=>{const x=$('#aistat');if(x)x.textContent=t};
+  if(!FBX){toast('Reading photos needs the Firebase version of this page.');return}
+  if(file.size>18e6){toast('That file is too large. Try a photo of a single page.');return}
+  const btn=$('#aibtn');if(btn)btn.classList.add('busy');
+  try{
+    set('Preparing the photo…');
+    const {data,mime}=await fileToB64(file);
+    set('Reading the notation… this can take up to a minute.');
+    const AI=await import(FBX.base+'firebase-ai.js');
+    const ai=AI.getAI(FBX.app,{backend:new AI.GoogleAIBackend()});
+    const model=AI.getGenerativeModel(ai,{model:AI_MODEL,generationConfig:{responseMimeType:'application/json',temperature:.1}});
+    const res=await model.generateContent([AI_PROMPT,{inlineData:{data,mimeType:mime}}]);
+    let out;try{out=JSON.parse(res.response.text().trim().replace(/^```(?:json)?\s*|\s*```$/g,''))}catch(e){throw new Error('The reply could not be understood. Try again, or use a clearer photo.')}
+    aiFill(out);set('Done. Check every line against the photo, then save.');
+  }catch(e){console.error(e);set('');toast(aiErr(e))}
+  finally{const b=$('#aibtn');if(b)b.classList.remove('busy');const fi=$('#aifile');if(fi)fi.value=''}
+}
+function aiBox(){
+  if(!(S.fb&&S.signedIn&&S.canWrite))return '';
+  return `<div class="aibox"><div class="aitext"><b>Read notation from a photo</b><small>Take or choose a photo of the notation page. Gemini fills in the form; check every line against the photo before saving.</small></div>
+  <label class="btn pri sm" id="aibtn"><input type="file" id="aifile" accept="image/*,application/pdf" hidden>Choose photo</label><span id="aistat" class="empty-note" role="status"></span>
+  <div id="aidoubt" class="aidoubt" hidden></div></div>`;
+}
+
 /* ---------- actions ---------- */
 async function act(a,el){
   const b=S.items.find(x=>x.id===S.sel);
@@ -678,6 +779,7 @@ document.addEventListener('change',e=>{const id=e.target.id;
   else if(id==='snd'){S.sound=e.target.value;ls('sound',S.sound);const fb=$('#fillbtn');if(fb)fb.hidden=S.sound!=='tabla';if(!P.on){const pb=$('#play');if(pb)pb.textContent=playLbl()}}
   else if(id==='sa'){S.sa=+e.target.value;ls('sa',S.sa)}
   else if(id==='tpstr'){S.tpStr=e.target.value;ls('tpstr',S.tpStr)}
+  else if(id==='aifile'){aiRead(e.target.files&&e.target.files[0])}
   else if(id==='recmix'){S.recMix=e.target.checked;ls('recmix',S.recMix?'1':'0')}
   else if(id==='htaal'){stop();S.htaal=e.target.value;ls('htaal',S.htaal);render()}});
 document.addEventListener('input',e=>{if(e.target.id==='tpvol'){S.tpVol=+e.target.value;ls('tpvol',S.tpVol);if(TP.g)TP.g.gain.setTargetAtTime(tpGain(),TP.ac.currentTime,.05)}});
@@ -704,7 +806,7 @@ window.addEventListener('hashchange',()=>{const m=location.hash.match(/^#b-([A-Z
 render();
 
 /* ---------- boot ---------- */
-let unsub=[],AUTH=null;
+let unsub=[],AUTH=null,FBX=null;
 function localMode(msg){db=null;S.loaded=true;local.load();const bn=$('#banner');bn.hidden=false;bn.textContent=msg||'Saving in this browser only — use Back up now and then to keep a copy.';render()}
 function startStore(){
   let fresh=false;const bn=$('#banner');
@@ -721,7 +823,7 @@ function startStore(){
 async function firebaseBoot(){
   const base='https://www.gstatic.com/firebasejs/'+FB_VER+'/';
   const [A,Au,F]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js'),import(base+'firebase-firestore.js')]);
-  const app=A.initializeApp(FIREBASE_CONFIG);
+  const app=A.initializeApp(FIREBASE_CONFIG);FBX={app,base};
   let fs;try{fs=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})})}catch(e){fs=F.getFirestore(app)}
   const auth=Au.getAuth(app);
   const fdb={
