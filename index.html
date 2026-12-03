@@ -493,7 +493,7 @@ function playerHTML(T,bpm){
 /* tanpura: four plucked strings (first string, Sa, Sa, low Sa), each a stack of harmonics whose upper partials bloom late, like the jawari buzz */
 const TP={on:false,iv:0,next:0,i:0};
 const tpGain=()=>Math.pow(S.tpVol/100,1.6)*.55;
-function tpInit(){const a=P.ac;if(TP.ac===a)return;TP.ac=a;TP.g=a.createGain();TP.g.gain.value=tpGain();TP.g.connect(a.destination);if(REC.on&&REC.dest)TP.g.connect(REC.dest)}
+function tpInit(){const a=P.ac;if(TP.ac===a)return;TP.ac=a;TP.g=a.createGain();TP.g.gain.value=tpGain();TP.g.connect(a.destination)}
 function pluck(t,f,len){const a=TP.ac,lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(5200,t);lp.frequency.exponentialRampToValueAtTime(1500,t+len);lp.connect(TP.g);
   for(let n=1;n<=12;n++){const o=a.createOscillator(),g=a.createGain(),amp=.2/Math.pow(n,.85);o.frequency.value=f*n*(1+(Math.random()-.5)*.0018);
     g.gain.setValueAtTime(.0001,t);
