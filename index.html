@@ -67,7 +67,7 @@ h2{font:400 26px/1.15 var(--fd);margin:0 0 12px}
 .sec{margin:0 0 30px}
 .mini{height:38px;width:auto;font-size:14px;padding:0 8px;border-radius:8px}
 .card.tabla{margin-bottom:14px}.card.tabla h4{justify-content:flex-start;gap:12px}
-.thk .sec{margin:0}.thk .bl{font-size:.8em;color:var(--ink);font-weight:600}.thk .sv{display:none}.thk .cell{padding-top:16px}
+.thk .sec{margin:0}.thk .bl{font-size:.8em;color:var(--ink);font-weight:600}.thk .sv{display:none}
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:0 0 18px}
 .tb{min-height:44px;padding:0 18px;border:0;background:transparent;font-weight:600;font-size:15px;color:var(--mute);border-bottom:3px solid transparent;margin-bottom:-1px}
 .tb.on{color:var(--ink);border-bottom-color:var(--red)}
@@ -78,16 +78,19 @@ h2{font:400 26px/1.15 var(--fd);margin:0 0 12px}
 .sech{display:flex;align-items:center;gap:10px;margin-bottom:4px}
 .sech h3{margin:0;font:600 17px var(--fb)}
 .sech .from{font-size:13px;color:var(--mute)}
-.av{display:flex;flex-wrap:wrap;border-top:1px solid var(--line);padding:4px 0}
-.vb{padding:0 3px;flex:1 1 auto}.vb+.vb{border-left:1.5px solid var(--mute)}
-.cells{display:grid;grid-template-columns:repeat(var(--c),minmax(calc(2.5em*var(--z)),1fr))}
-.cell{position:relative;padding:15px 5px 20px;text-align:center;font-size:calc(19px*var(--z));border-radius:6px;transition:background .08s}
-.mn{position:absolute;top:1px;left:0;right:0;font:400 10px var(--fb);color:var(--mute);opacity:.7}
+.tw{container-type:inline-size;overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -2px;padding:0 2px 2px}
+.nt{width:100%;border-collapse:collapse;table-layout:auto;--fs:19px;--fs:min(19px,100cqw/(var(--n)*1.6));font-size:calc(var(--fs)*var(--z))}
+.nt col{width:calc(100%/var(--n))}
+.nt th{font:600 11px var(--fb);color:var(--mute);padding:2px 0 3px;text-align:center;white-space:nowrap;border-bottom:1.5px solid var(--mute)}
+.nt th .sgn{display:block;font-size:13px;line-height:1.2;color:var(--ink);min-height:1.2em}.nt th .sgn.sam{color:var(--red)}
+.nt th .mn{opacity:.75;font-weight:400}
+.nt td{border-left:1px solid var(--line);border-bottom:1px solid var(--line)}
+.nt .vs{border-left:2px solid var(--mute)}
+.nt tr>:first-child{border-left:0}
+.cell{position:relative;padding:7px 2px 8px;text-align:center;vertical-align:top;transition:background .08s}
 .sv{white-space:nowrap;line-height:1.7;font-weight:600;min-height:1.7em}
 .bl{font-size:.76em;color:var(--mute);white-space:nowrap;min-height:1.4em}
 .th{font-size:11px;color:var(--gold);white-space:nowrap}
-.sgn{position:absolute;bottom:1px;left:5px;font:700 12px var(--fb);color:var(--mute)}
-.sgn.sam{color:var(--red)}
 .cell.now{background:var(--goldbg);box-shadow:inset 0 -3px 0 var(--gold)}
 .sw{position:relative;display:inline-block;padding:0 .03em}
 .sw.k{text-decoration:underline 1.5px;text-underline-offset:.3em}
@@ -150,7 +153,7 @@ body.focus .tools{top:0}
 body.focus .main{padding-top:6px}
 @media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}.side{position:static;height:auto;border-right:0}
 body.v-main .side{display:none}body.v-list .main{display:none}.back{display:inline-flex}.brand span{display:none}}
-@media(max-width:600px){.top{flex-wrap:wrap}.top .grow{order:3;flex-basis:100%}.top input{width:100%}.tools .sep{display:none}.cell{padding:14px 3px 19px}}
+@media(max-width:600px){.top{flex-wrap:wrap}.top .grow{order:3;flex-basis:100%}.top input{width:100%}.tools .sep{display:none}}
 .tpgrp{display:inline-flex;align-items:center;gap:6px;background:var(--panel);border-radius:12px;padding:3px 8px 3px 3px}
 .tpgrp input[type=range]{width:90px;accent-color:var(--gold)}
 .btn.rec{background:var(--red);border-color:var(--red);color:#fff}
@@ -168,13 +171,14 @@ body.v-main .side{display:none}body.v-list .main{display:none}.back{display:inli
   body{background:#fff;color:#000}
   #printArea h1{font-size:28px;margin:2px 0 4px}#printArea h2{font-size:20px;margin:18px 0 6px}
   .pmeta{color:#444;font-size:13px;margin:0 0 10px}
-  .av{break-inside:avoid}.sech{break-after:avoid}.cell.now{background:none;box-shadow:none}
+  .nt tr{break-inside:avoid}.tw{overflow:visible}.sech{break-after:avoid}.cell.now{background:none;box-shadow:none}
   .lyr .ls{border-left-color:#aaa}.lyr p{font-size:18px}.tk.meend{border-top-color:#000}
   @page{margin:14mm}
 }
 .aibox{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;background:var(--goldbg);border-radius:14px;padding:14px 16px;margin:4px 0 18px}
 .aitext{flex:1 1 260px}.aitext b{display:block}.aitext small{color:var(--mute);font-size:13px}
 #aibtn{cursor:pointer}#aistat.aierr{color:var(--red);flex-basis:100%;font-size:14px;overflow-wrap:anywhere}#aibtn.busy{opacity:.6;pointer-events:none}
+.aiph{flex-basis:100%}.aiph img{display:block;max-width:100%;max-height:75vh;margin:6px auto 0;border-radius:8px;background:#fff}.aiph small{color:var(--mute)}
 .aidoubt{flex-basis:100%;font-size:14px;background:var(--bg);border-radius:10px;padding:10px 14px}.aidoubt ul{margin:6px 0 0;padding-left:20px}
 .modes{display:inline-flex;gap:2px;background:rgba(255,255,255,.14);border-radius:22px;padding:3px;flex:none}
 .mb{min-height:36px;padding:0 14px;border:0;border-radius:18px;background:transparent;color:#fff;font-weight:600;font-size:14px;cursor:pointer}
@@ -249,10 +253,13 @@ const FIREBASE_CONFIG={apiKey:"AIzaSyCdn6kymaxmcblvaWW_YolmH9hAjL9798I",authDoma
 // While it still says 'you@gmail.com', everyone who signs in sees the edit buttons (the rules still block their saves).
 const EDITOR_EMAILS=['sanjay.thorat@gmail.com'];
 const FB_VER='12.19.0';
-// Gemini model used to read notation photos (Firebase AI Logic). Change it here if Firebase retires this model.
-const AI_MODEL='gemini-3.5-flash-lite';
+// Gemini models used to read notation photos (Firebase AI Logic), tried in this order. Change them here if Firebase retires one.
+// gemini-3.5-flash reads Bhatkhande pages far more accurately than the lite model, which is only a last resort.
+const AI_MODEL='gemini-3.5-flash';
 // Used automatically if the main model is busy or unavailable.
 const AI_FALLBACK_MODEL='gemini-3.8-flash';
+// Quick model, used only when both of the above are busy. It makes many more mistakes.
+const AI_LITE_MODEL='gemini-3.5-flash-lite';
 // App Check (protects your Gemini allowance). Paste the reCAPTCHA Enterprise site key between the quotes; leave empty to skip.
 const APP_CHECK_SITE_KEY='6Lf0fj4uAAAAAO_iPnjGEdjgiPiyXw_oHEBaAwLI';
 /* ======================================================================= */
@@ -342,20 +349,20 @@ const lineHTML=s=>toks(String(s||'')).map(swHTML).join(' ');
 function sectionHTML(sec,si,T){
   const n=T.n,start=Math.min(Math.max(1,sec.start),n),len=Math.max(sec.sw.length,sec.bol.length);
   const pad=start-1,rows=Math.max(1,Math.ceil((pad+len)/n));
-  const vs=[];let a=0;T.div.forEach(d=>{vs.push(a);a+=d});
-  const th=T.th.split(' ');let h='';
+  const vstart={};let a=0;T.div.forEach((d,k)=>{vstart[a]=k;a+=d});
+  const th=T.th.split(' ');
+  let h=`<div class="tw"><table class="nt" style="--n:${n}"><colgroup>${'<col>'.repeat(n)}</colgroup><thead><tr>`;
+  for(let m=0;m<n;m++){const k=vstart[m];h+=`<th${k!=null&&m?' class="vs"':''}><span class="sgn${k===0?' sam':''}">${k!=null?T.sg[k]:''}</span><span class="mn">${m+1}</span></th>`}
+  h+='</tr></thead><tbody>';
   for(let r=0;r<rows;r++){
-    h+='<div class="av">';
-    T.div.forEach((d,k)=>{
-      h+=`<div class="vb"><div class="cells" style="--c:${d}">`;
-      for(let j=0;j<d;j++){
-        const m=vs[k]+j,idx=r*n+m,ti=idx-pad,inr=ti>=0&&ti<len;
-        h+=`<div class="cell" data-s="${si}" data-k="${idx}"><i class="mn">${m+1}</i><div class="sv">${inr?swHTML(sec.sw[ti]):''}</div><div class="bl">${inr?bolHTML(sec.bol[ti]):''}</div>${S.theka?`<div class="th">${esc(th[m]||'')}</div>`:''}${j===0?`<b class="sgn${k===0?' sam':''}">${T.sg[k]}</b>`:''}</div>`;
-      }
-      h+='</div></div>';
-    });
-    h+='</div>';
+    h+='<tr>';
+    for(let m=0;m<n;m++){
+      const idx=r*n+m,ti=idx-pad,inr=ti>=0&&ti<len;
+      h+=`<td class="cell${vstart[m]!=null&&m?' vs':''}" data-s="${si}" data-k="${idx}"><div class="sv">${inr?swHTML(sec.sw[ti]):''}</div><div class="bl">${inr?bolHTML(sec.bol[ti]):''}</div>${S.theka?`<div class="th">${esc(th[m]||'')}</div>`:''}</td>`;
+    }
+    h+='</tr>';
   }
+  h+='</tbody></table></div>';
   return `<section class="sec"><div class="sech"><h3>${esc(sec.name||'Bandish')}</h3>${sec.start>1?`<span class="from">from matra ${sec.start}</span>`:''}${S.mode==='detail'&&S.view!=='read'?`<button class="btn sm ghost" data-play="${si}" aria-label="Play taal from this section">▶ Play here</button>`:''}</div>${h}${sec.notes.map(x=>`<p class="snote">${esc(x)}</p>`).join('')}</section>`;
 }
 function notationHTML(txt,taal){
@@ -720,6 +727,14 @@ const AI_PROMPT=[
 '- After each line of swaras, write the bols for the same matras on the next line starting with ">", one syllable per matra, using ऽ (or -) where a vowel is held. Join two words in one matra with "_" (piya_ji). Keep the script used on the page.',
 '- Lines starting with "//" are short notes printed under a section; use them sparingly.',
 '',
+'READING THE PAGE (most mistakes happen here):',
+'- Devanagari swaras: सा=S, रे=R, ग=G, म=m, प=P, ध=D, नि or नी=N. A swara printed plainly is SHUDDHA and uses the capital letter (नि with no mark is N, never n). Only a line UNDER the swara makes it komal (रे̱ ग̱ ध̱ नि̱ = r g d n). Only a small vertical stroke ABOVE म makes it tivra (M); plain म is m.',
+'- A dot or bindu ABOVE a swara (सां, रें, गं) = taar saptak: add an apostrophe (S\' r\' g\'). A dot BELOW = mandra: put "." before it (.N .d). Look closely at every swara for these small marks.',
+'- The notation is a table. The header rows give the taal signs (×/X = sam, ० = khali, २ ३ ४ = talis) and the matra numbers (१ २ ३ … = 1 2 3 …). Each printed row of swaras is one avartan and each column between the vertical lines is one matra; the bol row is printed just under its swara row. Read column by column so every swara stays under its own matra number. Empty columns before the first swara of a section mean the section starts later: use "@N".',
+'- Two or more swaras written together in one column (often with an arc under them or under their bol) are ONE matra: write them as one token (e.g. नीसां = NS\', रेसा = rS).',
+'- Every full avartan line must have exactly as many tokens as the taal has matras. Count them before answering.',
+'- Raag check: once you know the raag, recall which swaras it uses (for example Todi: komal r g d, tivra M, shuddha N; Yaman: tivra M, all others shuddha; Bhairav: komal r d). If a mark is faint or unclear, choose the swara the raag uses. If a clearly printed mark disagrees with the raag, keep what is printed and add a note to "uncertain".',
+'',
 'Example for a Teentaal sthayi starting on matra 9:',
 '# Sthayi @9',
 'G - R S | .N R G M',
@@ -733,10 +748,10 @@ function fileToB64(file){
   return new Promise(async(res,rej)=>{
     try{
       if(/^image\//.test(file.type)&&window.createImageBitmap){
-        const bmp=await createImageBitmap(file),k=Math.min(1,2200/Math.max(bmp.width,bmp.height));
+        const bmp=await createImageBitmap(file),k=Math.min(1,3000/Math.max(bmp.width,bmp.height));
         const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);
         const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(bmp,0,0,c.width,c.height);
-        return res({data:c.toDataURL('image/jpeg',.9).split(',')[1],mime:'image/jpeg'});
+        return res({data:c.toDataURL('image/jpeg',.92).split(',')[1],mime:'image/jpeg'});
       }
     }catch(e){}
     const fr=new FileReader();fr.onload=()=>res({data:String(fr.result).split(',')[1],mime:file.type||'image/jpeg'});fr.onerror=()=>rej(fr.error);fr.readAsDataURL(file);
@@ -750,7 +765,42 @@ function aiErr(e){const m=String((e&&e.message)||e||''),t=m+' '+String((e&&(e.co
   else if(/too large|payload|\b413\b/i.test(t))hint='That file is too large. Try a photo of a single page. ';
   else if(/Failed to fetch|NetworkError|network/i.test(t))hint='Could not reach Gemini. Check your connection. ';
   return hint+'Details: '+m.slice(0,300)}
-function aiFill(o){
+// Swaras each raag uses, for swaras where the raag takes only one form (komal or shuddha, shuddha or tivra).
+// Used only to correct the photo reader where it picked the other form; every change is listed for checking.
+const RAAG_SW={todi:'rgMdN',miyankitodi:'rgMdN',gujaritodi:'rgMdN',multani:'rgMdN',bhupali:'RGD',bhoopali:'RGD',bhoop:'RGD',deshkar:'RGD',
+  yaman:'RGDN',kalyan:'RGDN',bihag:'RGDN',shankara:'RGDN',hansdhwani:'RGN',hamsadhwani:'RGN',hansadhwani:'RGN',durga:'RmD',
+  bhairav:'rGmdN',ahirbhairav:'rGmDn',marwa:'rGMDN',sohni:'rGMDN',puriya:'rGMDN',puriyadhanashree:'rGMdN',puriyadhanashri:'rGMdN',
+  bhimpalasi:'RgmDn',bheempalasi:'RgmDn',bageshree:'RgmDn',bageshri:'RgmDn',bageshwari:'RgmDn',patdeep:'RgmDN',patdip:'RgmDN',
+  malkauns:'gmdn',malkosh:'gmdn',chandrakauns:'gmdN',asavari:'Rgmdn',darbari:'Rgmdn',darbarikanada:'Rgmdn',kirwani:'RgmdN',
+  charukeshi:'RGmdn',madhuvanti:'RgMDN',kalavati:'GDn'};
+function aiFix(o){
+  const notes=[];if(!o||typeof o.notation!=='string')return notes;
+  const key=String(o.raag||'').toLowerCase().replace(/\b(raag|raga|rag)\b/g,'').replace(/[^a-z]/g,'');
+  const want=RAAG_SW[key]||'';const fam={r:'r',R:'r',g:'g',G:'g',m:'m',M:'m',d:'d',D:'d',n:'n',N:'n'};
+  const to={};for(const c of want)for(const k in fam)if(fam[k]===fam[c]&&k!==c)to[k]=c;
+  const names={r:'komal Re',R:'shuddha Re',g:'komal Ga',G:'shuddha Ga',m:'shuddha Ma',M:'tivra Ma',d:'komal Dha',D:'shuddha Dha',n:'komal Ni',N:'shuddha Ni'};
+  const seen={};let sec='';
+  o.notation=o.notation.split('\n').map(line=>{
+    const t=line.trim();if(t.startsWith('#')){sec=t.replace(/^#+\s*/,'');return line}
+    if(!t||t.startsWith('>')||t.startsWith('//'))return line;
+    return line.replace(/[rRgGmMdDnN]/g,c=>{if(to[c]){seen[c]=(seen[c]||0)+1;return to[c]}return c});
+  }).join('\n');
+  for(const c in seen)notes.push(`Changed ${names[c]} to ${names[to[c]]} in ${seen[c]} place${seen[c]>1?'s':''}, because ${o.raag} uses ${names[to[c]]}. Check against the photo.`);
+  // each section: as many bol syllables as swara matras
+  for(const s of parseNotation(o.notation)){
+    const nm=s.name||'Bandish';
+    if(s.bol.length&&s.sw.length!==s.bol.length)notes.push(`${nm}: ${s.sw.length} swara matras but ${s.bol.length} bol syllables. Some matra may be missing or extra.`);
+  }
+  return notes;
+}
+function aiPhoto(file){
+  const box=$('#aiph');if(!box||!/^image\//.test(file.type))return;
+  try{if(S.aiPhotoUrl)URL.revokeObjectURL(S.aiPhotoUrl)}catch(e){}
+  S.aiPhotoUrl=URL.createObjectURL(file);
+  box.innerHTML=`<small>The photo, for checking (it is not saved). Tap to open it full size.</small><a href="${S.aiPhotoUrl}" target="_blank" rel="noopener"><img src="${S.aiPhotoUrl}" alt="The notation photo"></a>`;box.hidden=false;
+}
+function aiFill(o,lite){
+  const fixes=aiFix(o);
   const f=$('#ef'),nt=$('#nt');if(!f||!nt||!o||typeof o!=='object')return;
   const fresh=(S.editing&&S.editing._new)||!nt.value.trim();
   const setIf=(name,val)=>{const el=f.elements[name];if(!el||val==null||String(val).trim()==='')return;if(!el.value.trim())el.value=String(val).trim()};
@@ -760,7 +810,7 @@ function aiFill(o){
   if(fresh&&TYPES.includes(o.type))f.elements.type.value=o.type;
   const add=(el,val)=>{if(!el||!val||!String(val).trim())return;el.value=el.value.trim()?el.value.trim()+'\n\n'+String(val).trim():String(val).trim()};
   add(f.elements.lyrics,o.lyrics);add(nt,o.notation);
-  const u=Array.isArray(o.uncertain)?o.uncertain.filter(Boolean).map(String):o.uncertain?[String(o.uncertain)]:[];
+  const u=(Array.isArray(o.uncertain)?o.uncertain.filter(Boolean).map(String):o.uncertain?[String(o.uncertain)]:[]).concat(fixes);
   const box=$('#aidoubt');
   if(box){box.hidden=!u.length;box.innerHTML=u.length?'<b>Check these against the photo</b><ul>'+u.map(x=>`<li>${esc(x)}</li>`).join('')+'</ul>':''}
   if(u.length)add(f.elements.notes,'Transcription doubts (from the photo reader):\n- '+u.join('\n- '));
@@ -779,20 +829,20 @@ async function aiRead(file){
     const ai=AI.getAI(FBX.app,{backend:new AI.GoogleAIBackend()});
     const busy=e=>/\b(500|502|503|504)\b|high demand|overloaded|UNAVAILABLE|INTERNAL|try again later/i.test(String((e&&e.message)||e));
     const wait=ms=>new Promise(r=>setTimeout(r,ms));
-    const tries=[[AI_MODEL,0],[AI_MODEL,4000],[AI_FALLBACK_MODEL,0],[AI_FALLBACK_MODEL,6000]];
+    const tries=[[AI_MODEL,0],[AI_MODEL,4000],[AI_FALLBACK_MODEL,0],[AI_FALLBACK_MODEL,6000],[AI_LITE_MODEL,0]];let used=null;
     const quota=e=>/\b429\b|RESOURCE_EXHAUSTED|quota/i.test(String((e&&e.message)||e));
     let res,lastErr,skip=null;
     for(const[name,delay]of tries){
       if(name===skip)continue;
       if(delay){set(`Gemini is busy, trying again in ${delay/1000} seconds…`);await wait(delay)}
-      if(name!==AI_MODEL)set('Trying the other Gemini model…');
+      if(name!==AI_MODEL)set(name===AI_LITE_MODEL?'The main Gemini models are busy, trying the quick one…':'Trying the other Gemini model…');
       try{const model=AI.getGenerativeModel(ai,{model:name,generationConfig:{responseMimeType:'application/json',temperature:.1}});
-        res=await model.generateContent([AI_PROMPT,{inlineData:{data,mimeType:mime}}]);break}
+        res=await model.generateContent([AI_PROMPT,{inlineData:{data,mimeType:mime}}]);used=name;break}
       catch(e){lastErr=e;if(quota(e)){skip=name;continue}if(!busy(e))throw e}
     }
     if(!res)throw lastErr;
     let out;try{out=JSON.parse(res.response.text().trim().replace(/^```(?:json)?\s*|\s*```$/g,''))}catch(e){throw new Error('The reply could not be understood. Try again, or use a clearer photo.')}
-    aiFill(out);set('Done. Check every line against the photo, then save.');
+    aiFill(out,used===AI_LITE_MODEL);aiPhoto(file);set(used===AI_LITE_MODEL?'Done, but with the quick model because the main ones were busy. It makes more mistakes; try again in a few minutes for a better reading.':'Done. Check every line against the photo below, then save.');
   }catch(e){console.error(e);const msg=aiErr(e);set(msg);const x=$('#aistat');if(x)x.classList.add('aierr');toast('Could not read the photo. See the message by the button.')}
   finally{const b=$('#aibtn');if(b)b.classList.remove('busy');const fi=$('#aifile');if(fi)fi.value=''}
 }
@@ -800,7 +850,7 @@ function aiBox(){
   if(!(S.fb&&S.signedIn&&canEditUI()))return '';
   return `<div class="aibox"><div class="aitext"><b>Read notation from a photo</b><small>Take or choose a photo of the notation page. Gemini fills in the form; check every line against the photo before saving.</small></div>
   <label class="btn pri sm" id="aibtn"><input type="file" id="aifile" accept="image/*,application/pdf" hidden>Choose photo</label><span id="aistat" class="empty-note" role="status"></span>
-  <div id="aidoubt" class="aidoubt" hidden></div></div>`;
+  <div id="aidoubt" class="aidoubt" hidden></div><div id="aiph" class="aiph" hidden></div></div>`;
 }
 
 /* ---------- class calendar (Swargyan batch schedule) ---------- */
