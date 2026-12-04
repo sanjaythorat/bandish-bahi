@@ -193,7 +193,7 @@ body.v-main .side{display:none}body.v-list .main{display:none}.back{display:inli
 .day.pad{background:transparent}.day.cls{background:var(--bg);box-shadow:inset 0 0 0 1.5px var(--gold)}
 .day.today{box-shadow:inset 0 0 0 2px var(--red)}
 .dn{display:flex;align-items:baseline;gap:6px}.dn b{font-size:15px}.dn .wd{display:none;color:var(--mute)}.tdy{font-size:11px;color:var(--red);font-weight:700;margin-left:auto}
-.ct{font-size:11px;font-weight:600;color:var(--gold)}
+.ct{font-size:11px;font-weight:600;color:var(--gold)}.ct.off{color:var(--mute)}.ct.off s{font-weight:400}.ctag{font-weight:700;color:var(--red)}.ct.xtra .ctag{color:var(--gold)}.cnote{display:block;font-weight:400;color:var(--mute);font-style:italic}.day.coff{opacity:.85}.cchg{color:var(--red);font-weight:600;font-size:14px}
 .ent{overflow-wrap:anywhere}.ent a{color:var(--red);font-weight:600}.er{font-weight:600}.en{color:var(--mute)}
 .kd{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.02em;border-radius:5px;padding:0 4px;background:var(--goldbg);color:var(--ink)}
 .kd.k-sung{background:var(--sel)}.kd.k-practiced{background:var(--line)}
@@ -865,8 +865,80 @@ const isEditorRole=()=>role()==='editor';
 const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const pdate=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
 const myBatch=()=>{const c=S.classes.config&&S.classes.config.batch;const l=ls('batch');return BATCHES[l]?l:BATCHES[c]?c:''};
-function classesOn(date){const dow=pdate(date).getDay(),b=myBatch();
-  return Object.entries(BATCHES).filter(([k,v])=>(!b||k===b)&&v.days[dow]).map(([k,v])=>({batch:k,time:v.days[dow]}))}
+/* class changes: classes/schedule = {cancel:{'<date>|<batch>':{note,to:{date,id}}}, extra:{'<date>':[{id,batch,time,note,from}]}} */
+const SCH=()=>{const s=S.classes.schedule||{};return{cancel:s.cancel||{},extra:s.extra||{}}};
+const niceD=d=>pdate(d).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});
+function classesAll(date){const dow=pdate(date).getDay(),b=myBatch(),sc=SCH();
+  const reg=Object.entries(BATCHES).filter(([k,v])=>(!b||k===b)&&v.days[dow]).map(([k,v])=>{const c=sc.cancel[date+'|'+k];return{batch:k,time:v.days[dow],off:!!c,note:c?c.note||'':'',to:c&&c.to||null}});
+  const ex=(sc.extra[date]||[]).filter(x=>x&&(!b||x.batch===b)).map(x=>({batch:x.batch,time:x.time,extra:true,id:x.id,from:x.from||'',note:x.note||''}));
+  return[...reg,...ex].sort((a,c)=>{const p=slot(a.time),q=slot(c.time);return(p?p.s:0)-(q?q.s:0)})}
+function classesOn(date){return classesAll(date).filter(x=>!x.off)}
+const hhmm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+function timeStr(a,b){const p=s=>{const[h,m]=s.split(':').map(Number);return{h,m}},A=p(a),B=p(b);
+  const f=x=>(x.h%12||12)+':'+String(x.m).padStart(2,'0'),ap=x=>x.h<12?'am':'pm';
+  return ap(A)===ap(B)?`${f(A)}–${f(B)} ${ap(B)}`:`${f(A)} ${ap(A)}–${f(B)} ${ap(B)}`}
+function ctHTML(x,date,i,td,b){
+  const zf=zoomFor(date),own=zoomScope(date)!=='all',bt=b?'':'Batch '+x.batch+' · ';
+  if(x.off)return `<div class="ct off"><s>${bt}${esc(x.time)}</s> <span class="ctag">Cancelled${x.to?' · moved to '+esc(niceD(x.to.date)):''}</span>${x.note?`<span class="cnote">${esc(x.note)}</span>`:''}${canEditUI()?` <button class="zl" data-clsch="${date}|${i}">Change</button>`:''}</div>`;
+  return `<div class="ct${x.extra?' xtra':''}">${bt}${esc(x.time)}${x.extra?` <span class="ctag">${x.from?'Moved from '+esc(niceD(x.from)):'Extra class'}</span>`:''}${date>=td&&zf&&seeZoom()?` <a class="join" href="${esc(zf.url)}" target="_blank" rel="noopener"${own?' title="This class has its own link"':''}>Join${own?'*':''}</a>`:''}${canEditUI()?` <button class="zl" data-clsch="${date}|${i}" title="Cancel or move this class">Change</button><button class="zl" data-zoomday="${date}" title="Change the class link for this class, this weekday or all classes">Link${own?'*':''}</button>`:''}${x.note?`<span class="cnote">${esc(x.note)}</span>`:''}</div>`}
+function schedDlg(date,i){
+  const x=classesAll(date)[+i];if(!x)return;
+  const head=`<h2>${x.extra?(x.from?'Moved class':'Extra class'):'Class'} · ${esc(niceD(date))}</h2><p class="empty-note">Batch ${esc(x.batch)} · ${esc(x.time)}</p>`;
+  if(x.off){dialog(`${head}<p>This class is cancelled${x.to?' and moved to '+esc(niceD(x.to.date)):''}.${x.note?' '+esc(x.note):''}</p>
+    <div class="bar"><button class="btn pri" data-act="schrestore" data-date="${date}" data-i="${i}">Restore this class${x.to?' (removes the moved one)':''}</button><button class="btn" data-act="close">Close</button></div>`);return}
+  const t=slot(x.time)||{s:19*60+30,e:20*60+30},nd=new Date(pdate(date));nd.setDate(nd.getDate()+1);
+  dialog(`${head}<fieldset class="scope"><legend>What changed</legend>
+    <label><input type="radio" name="schk" value="cancel" checked> Cancel this class</label>
+    <label><input type="radio" name="schk" value="move"> Move it to another day or time</label></fieldset>
+   <div class="form" id="schf"><label class="wide">Note for students (optional)<input class="in" name="note" value="${esc(x.note)}" placeholder="e.g. Guru ji is travelling"></label>
+    <div class="schmove wide form" hidden><label>New date<input class="in" type="date" name="nd" value="${ymd(nd)}"></label>
+    <label>Starts<input class="in" type="time" name="ns" value="${hhmm(t.s)}"></label><label>Ends<input class="in" type="time" name="ne" value="${hhmm(t.e)}"></label></div></div>
+   <div class="bar"><button class="btn pri" data-act="schsave" data-date="${date}" data-i="${i}">Save</button><button class="btn" data-act="close">Keep the class</button></div>`);
+  document.querySelectorAll('input[name=schk]').forEach(r=>r.addEventListener('change',()=>{const m=$('.schmove');if(m)m.hidden=r.value!=='move'||!r.checked}));
+}
+function extraDlg(){
+  const b=myBatch()||'A',d=today();
+  dialog(`<h2>Add an extra class</h2><div class="form" id="schf">
+   <label>Date<input class="in" type="date" name="nd" value="${d}"></label>
+   <label>Batch<select class="in" name="batch">${Object.keys(BATCHES).map(k=>`<option${k===b?' selected':''}>${k}</option>`).join('')}</select></label>
+   <label>Starts<input class="in" type="time" name="ns" value="19:30"></label><label>Ends<input class="in" type="time" name="ne" value="20:30"></label>
+   <label class="wide">Note (optional)<input class="in" name="note" placeholder="e.g. Make-up class"></label></div>
+   <div class="bar"><button class="btn pri" data-act="schextra">Add class</button><button class="btn" data-act="close">Cancel</button></div>`)}
+async function schWrite(sc){const data={cancel:sc.cancel,extra:sc.extra,updated:Date.now()};
+  S.classes={...S.classes,schedule:data};render();await saveC('schedule',data)}
+function schCopy(){return JSON.parse(JSON.stringify(SCH()))}
+function exDrop(sc,date,id){const l=(sc.extra[date]||[]).filter(e=>e.id!==id);if(l.length)sc.extra[date]=l;else delete sc.extra[date]}
+async function schSave(date,i){
+  const x=classesAll(date)[+i];if(!x)return;const sc=schCopy();
+  const g=n=>{const el=$('#schf [name='+n+']');return el?el.value.trim():''};
+  const kind=(document.querySelector('input[name=schk]:checked')||{}).value||'cancel',note=g('note');
+  if(kind==='move'){
+    const nd=g('nd'),ns=g('ns'),ne=g('ne');
+    if(!/^\d{4}-\d\d-\d\d$/.test(nd)||!ns||!ne){toast('Choose the new date and time.');return}
+    if(ne<=ns){toast('The class should end after it starts.');return}
+    const time=timeStr(ns,ne);
+    if(x.extra){exDrop(sc,date,x.id);(sc.extra[nd]=sc.extra[nd]||[]).push({id:x.id,batch:x.batch,time,note,from:x.from||''});
+      if(x.from&&sc.cancel[x.from+'|'+x.batch])sc.cancel[x.from+'|'+x.batch].to={date:nd,id:x.id}}
+    else{if(nd===date&&time===x.time){toast('That is the same date and time.');return}
+      const id=rid();sc.cancel[date+'|'+x.batch]={note,to:{date:nd,id}};(sc.extra[nd]=sc.extra[nd]||[]).push({id,batch:x.batch,time,note,from:date})}
+    closeDlg();await schWrite(sc);toast('Class moved to '+niceD(nd));return}
+  if(x.extra){exDrop(sc,date,x.id);if(x.from&&sc.cancel[x.from+'|'+x.batch]){sc.cancel[x.from+'|'+x.batch].to=null;if(note)sc.cancel[x.from+'|'+x.batch].note=note}}
+  else sc.cancel[date+'|'+x.batch]={note,to:null};
+  closeDlg();await schWrite(sc);toast('Class cancelled');
+}
+async function schRestore(date,i){const x=classesAll(date)[+i];if(!x)return;const sc=schCopy();
+  const c=sc.cancel[date+'|'+x.batch];if(c&&c.to)exDrop(sc,c.to.date,c.to.id);delete sc.cancel[date+'|'+x.batch];
+  closeDlg();await schWrite(sc);toast('Class restored')}
+async function schExtra(){const g=n=>{const el=$('#schf [name='+n+']');return el?el.value.trim():''};
+  const nd=g('nd'),ns=g('ns'),ne=g('ne'),batch=BATCHES[g('batch')]?g('batch'):'A';
+  if(!/^\d{4}-\d\d-\d\d$/.test(nd)||!ns||!ne){toast('Choose the date and time.');return}if(ne<=ns){toast('The class should end after it starts.');return}
+  const sc=schCopy();(sc.extra[nd]=sc.extra[nd]||[]).push({id:rid(),batch,time:timeStr(ns,ne),note:g('note'),from:''});
+  closeDlg();await schWrite(sc);toast('Extra class added on '+niceD(nd))}
+function schNotice(){
+  // upcoming cancelled or moved classes in the next 10 days, for the home page
+  const out=[];for(let i=0;i<10;i++){const d=new Date();d.setDate(d.getDate()+i);const k=ymd(d);
+    classesAll(k).forEach(x=>{if(x.off)out.push(`${niceD(k)} class cancelled${x.to?', moved to '+niceD(x.to.date)+' ('+(classesAll(x.to.date).find(y=>y.id===x.to.id)||{}).time+')':''}${x.note?'. '+x.note:''}`);else if(x.extra&&!x.from)out.push(`Extra class on ${niceD(k)}, ${x.time}${x.note?'. '+x.note:''}`)})}
+  return out}
 const calItems=date=>{const c=S.classes[date];return c&&Array.isArray(c.items)?c.items:[]};
 function findB(it){if(it.bid){const b=S.items.find(x=>x.id===it.bid);if(b)return b}
   const t=String(it.title||'').trim().toLowerCase();if(!t)return null;
@@ -889,20 +961,19 @@ function calHTML(){
   let cells='<div class="wdh">Mon</div><div class="wdh">Tue</div><div class="wdh">Wed</div><div class="wdh">Thu</div><div class="wdh">Fri</div><div class="wdh">Sat</div><div class="wdh">Sun</div>';
   for(let i=0;i<lead;i++)cells+='<div class="day pad"></div>';
   for(let d=1;d<=days;d++){
-    const date=`${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`,cl=classesOn(date),its=calItems(date),dt=pdate(date);
-    const c='day'+(cl.length?' cls':'')+(its.length?' has':'')+(date===td?' today':'')+(!cl.length&&!its.length?' empty':'');
-    const zf=zoomFor(date),own=zoomScope(date)!=='all';
+    const date=`${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`,cl=classesAll(date),its=calItems(date),dt=pdate(date);
+    const c='day'+(cl.some(x=>!x.off)?' cls':'')+(cl.length&&cl.every(x=>x.off)?' coff':'')+(its.length?' has':'')+(date===td?' today':'')+(!cl.length&&!its.length?' empty':'');
     cells+=`<div class="${c}"><div class="dn"><b>${d}</b><span class="wd">${dt.toLocaleDateString(undefined,{weekday:'short'})}</span>${date===td?'<span class="tdy">Today</span>':''}</div>
-      ${cl.map(x=>`<div class="ct">${b?'':'Batch '+x.batch+' · '}${esc(x.time)}${date>=td&&zf&&seeZoom()?` <a class="join" href="${esc(zf.url)}" target="_blank" rel="noopener"${own?' title="This class has its own link"':''}>Join${own?'*':''}</a>`:''}${canEditUI()?` <button class="zl" data-zoomday="${date}" title="Change the class link for this class, this weekday or all classes">Link${own?'*':''}</button>`:''}</div>`).join('')}
+      ${cl.map((x,i)=>ctHTML(x,date,i,td,b)).join('')}
       ${calEntsHTML(date)}
       ${canEditUI()?`<button class="addent" data-calday="${date}" aria-label="Add an entry for ${esc(fmtD(date))}">+ Entry</button>`:''}</div>`;
   }
   const mname=first.toLocaleDateString(undefined,{month:'long',year:'numeric'});
   return `<div class="calv"><div class="crumb">Swargyan Music Academy · online classes (IST)</div><h1>Class calendar</h1>
   <div class="calbar"><div class="calnav"><button class="btn sm" data-calmove="-1" aria-label="Previous month">‹</button><b>${esc(mname)}</b><button class="btn sm" data-calmove="1" aria-label="Next month">›</button><button class="btn sm ghost" data-calmove="0">Today</button></div>
-  <label class="calb">Batch <select id="calbatch" class="mini">${opt}</select></label></div>
+  <div class="calnav">${canEditUI()?'<button class="btn sm" data-act="schadd">+ Extra class</button>':''}<label class="calb">Batch <select id="calbatch" class="mini">${opt}</select></label></div></div>
   ${zoomBar()}
-  <p class="empty-note">${canEditUI()?'Use + Entry to note the raags of a class. Tap a raag to open its bandish (or its raag page); + adds a bandish that isn’t in the notebook yet. Link changes the class link for one class, one weekday or all classes.':isEditorRole()?'Switch to Edit mode to add entries.':'Raags of each class. Tap one to open it.'}</p>
+  <p class="empty-note">${canEditUI()?'Use + Entry to note the raags of a class. Tap a raag to open its bandish (or its raag page); + adds a bandish that isn’t in the notebook yet. Change cancels or moves a class; Link changes its class link.':isEditorRole()?'Switch to Edit mode to add entries.':'Raags of each class. Tap one to open it.'}</p>
   <div class="cal">${cells}</div></div>`;
 }
 /* class link: kept in Firestore settings/zoom, readable only by signed-in people (see the Firestore rules).
@@ -913,8 +984,8 @@ const seeZoom=()=>!S.fb||role()!=='public';
 const WDN=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 function zoomFor(date){const Z=S.settings.zoom||{},dow=pdate(date).getDay();return zoomOK((Z.byDate||{})[date])||zoomOK((Z.byDay||{})[dow])||zoomOK(Z)}
 function zoomScope(date){const Z=S.settings.zoom||{},dow=pdate(date).getDay();return zoomOK((Z.byDate||{})[date])?'date':zoomOK((Z.byDay||{})[dow])?'day':'all'}
-function slot(str){const m=String(str).match(/(\d+):(\d+)\s*[–-]\s*(\d+):(\d+)\s*(am|pm)/i);if(!m)return null;
-  const h=x=>{x=+x%12;return m[5].toLowerCase()==='pm'?x+12:x};return{s:h(m[1])*60+ +m[2],e:h(m[3])*60+ +m[4]}}
+function slot(str){const m=String(str).match(/(\d+):(\d+)\s*(am|pm)?\s*[–-]\s*(\d+):(\d+)\s*(am|pm)/i);if(!m)return null;
+  const h=(x,ap)=>{x=+x%12;return ap.toLowerCase()==='pm'?x+12:x};return{s:h(m[1],m[3]||m[6])*60+ +m[2],e:h(m[4],m[6])*60+ +m[5]}}
 function classNow(){const n=new Date(),k=ymd(n),mins=n.getHours()*60+n.getMinutes();
   return classesOn(k).find(x=>{const t=slot(x.time);return t&&mins>=t.s-15&&mins<t.e})||null}
 function zoomBar(){
@@ -956,9 +1027,11 @@ function classSnippet(){
   const last=dates.filter(d=>d<=td).pop();let next=null;
   if(myBatch()){const nm=new Date().getHours()*60+new Date().getMinutes();for(let i=0;i<14&&!next;i++){const d=new Date();d.setDate(d.getDate()+i);const k=ymd(d),cl=classesOn(k).filter(x=>{const t=slot(x.time);return i>0||!t||t.e>nm});if(cl.length)next={k,t:cl[0].time}}}
   const live=classNow(),zl=seeZoom()?zoomFor(td):null,zn=next&&seeZoom()?zoomFor(next.k):null;
-  if(!last&&!next&&!live)return '';
+  const ntc=schNotice();
+  if(!last&&!next&&!live&&!ntc.length)return '';
   return `<div class="card csn"><h4>Classes<button class="btn sm ghost" data-act="cal">Open calendar</button></h4>
    ${live&&zl?`<p><a class="btn pri" href="${esc(zl.url)}" target="_blank" rel="noopener">Class is on now, join on Zoom</a></p>`:''}
+   ${ntc.map(x=>`<p class="cchg">${esc(x)}</p>`).join('')}
    ${next?`<p><b>Next class:</b> ${esc(pdate(next.k).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}))}, ${esc(next.t)}${zn?` · <a href="${esc(zn.url)}" target="_blank" rel="noopener">Zoom link</a>`:''}</p>`:''}
    ${last?`<p><b>Last class, ${esc(pdate(last).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}))}:</b></p>${calEntsHTML(last)}`:''}</div>`;
 }
@@ -1058,6 +1131,10 @@ async function act(a,el){
   if(a==='cal'){goCal();return}
   if(a==='reqaccess'){reqAccess();return}
   if(a==='zoomset'){if(canEditUI())zoomDlg();return}
+  if(a==='schadd'){if(canEditUI())extraDlg();return}
+  if(a==='schextra'){if(canEditUI())await schExtra();return}
+  if(a==='schsave'){if(canEditUI())await schSave(el.dataset.date,el.dataset.i);return}
+  if(a==='schrestore'){if(canEditUI())await schRestore(el.dataset.date,el.dataset.i);return}
   if(a==='zoomsave'){if(canEditUI())zoomSave(el.dataset.date||'');return}
   if(a==='zoomclear'){if(canEditUI())zoomClear(el.dataset.date,el.dataset.scope);return}
   if(a==='addfrom'){if(!canEditUI())return;S.page=null;openEdit({_new:true,taal:'teentaal',laya:'Madhya',status:'learning',learnedFrom:'Harshad Kamble (Swargyan)',lessonDate:el.dataset.date||today(),raag:el.dataset.raag||'',title:el.dataset.title||'',tags:[],log:[]});return}
@@ -1103,11 +1180,12 @@ function importDlg(){
 
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-pact],[data-act],[data-id],[data-play],[data-bpm],[data-z],[data-tab],[data-recdel],[data-mode],[data-calmove],[data-calday],[data-caldel],[data-calsave],[data-raag],[data-zoomday]');if(!t)return;
+  const t=e.target.closest('[data-pact],[data-act],[data-id],[data-play],[data-bpm],[data-z],[data-tab],[data-recdel],[data-mode],[data-calmove],[data-calday],[data-caldel],[data-calsave],[data-raag],[data-zoomday],[data-clsch]');if(!t)return;
   if(t.dataset.pact)return peopleAct(t.dataset.pact,t.dataset.pid);
   if(t.dataset.mode)return setView(t.dataset.mode);
   if(t.dataset.calmove!=null){const v=+t.dataset.calmove;if(!v)S.calMonth=today().slice(0,7);else{const[y,m]=(S.calMonth||today().slice(0,7)).split('-').map(Number),d=new Date(y,m-1+v,1);S.calMonth=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}render();return}
   if(t.dataset.raag!=null&&!t.dataset.act){e.preventDefault();return goRaag(t.dataset.raag)}
+  if(t.dataset.clsch){if(canEditUI()){const[d,i]=t.dataset.clsch.split('|');schedDlg(d,i)}return}
   if(t.dataset.zoomday){if(canEditUI())zoomDlg(t.dataset.zoomday);return}
   if(t.dataset.calday){if(canEditUI())entryDlg(t.dataset.calday);return}
   if(t.dataset.caldel){if(canEditUI())calDel(t.dataset.caldel);return}
