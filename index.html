@@ -174,15 +174,19 @@ body.v-main .side{display:none}body.v-list .main{display:none}.back{display:inli
 }
 .aibox{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;background:var(--goldbg);border-radius:14px;padding:14px 16px;margin:4px 0 18px}
 .aitext{flex:1 1 260px}.aitext b{display:block}.aitext small{color:var(--mute);font-size:13px}
-#aibtn{cursor:pointer}#aibtn.busy{opacity:.6;pointer-events:none}
+#aibtn{cursor:pointer}#aistat.aierr{color:var(--red);flex-basis:100%;font-size:14px;overflow-wrap:anywhere}#aibtn.busy{opacity:.6;pointer-events:none}
 .aidoubt{flex-basis:100%;font-size:14px;background:var(--bg);border-radius:10px;padding:10px 14px}.aidoubt ul{margin:6px 0 0;padding-left:20px}
+.modes{display:inline-flex;gap:2px;background:rgba(255,255,255,.14);border-radius:22px;padding:3px;flex:none}
+.mb{min-height:36px;padding:0 14px;border:0;border-radius:18px;background:transparent;color:#fff;font-weight:600;font-size:14px;cursor:pointer}
+.mb:hover{background:rgba(255,255,255,.12)}.mb.on{background:#fff;color:var(--kum)}
+@media(max-width:600px){.modes{order:2}.mb{padding:0 11px}}
 @media(prefers-reduced-motion:reduce){.cell,.toast{transition:none}}
 </style></head><body class="v-list">
 <header class="top">
   <button class="btn ghost back" id="back" style="color:#fff" aria-label="Back to library">← Library</button>
   <div class="brand"><b>बंदिश बही</b><span>Bandish Bahi · riyaz notebook</span></div>
   <div class="grow"><input id="q" type="search" placeholder="Search bandish, raag, bol, tag…" aria-label="Search"></div>
-  <span class="ro" id="ro" hidden>View only</span><span class="who" id="who"></span><button class="btn sm ghost authb" id="auth" hidden>Sign in with Google</button>
+  <div class="modes" id="modes" role="group" aria-label="Mode" hidden></div><span class="ro" id="ro" hidden>Read only</span><span class="who" id="who"></span><button class="btn sm ghost authb" id="auth" hidden>Sign in with Google</button>
   <button class="btn pri" id="add">+ Bandish</button>
 </header>
 <div class="banner" id="banner" hidden></div>
@@ -208,10 +212,14 @@ const FIREBASE_CONFIG={apiKey:"AIzaSyCdn6kymaxmcblvaWW_YolmH9hAjL9798I",authDoma
 // Gmail addresses that get the Add / Edit / Delete buttons. Others on your Firestore rules list see a read-only view.
 // The real lock is the Firestore rules in the Firebase console; this list only decides which buttons are shown.
 // While it still says 'you@gmail.com', everyone who signs in sees the edit buttons (the rules still block their saves).
-const EDITOR_EMAILS=['you@gmail.com'];
+const EDITOR_EMAILS=['sanjay.thorat@gmail.com'];
 const FB_VER='12.19.0';
 // Gemini model used to read notation photos (Firebase AI Logic). Change it here if Firebase retires this model.
-const AI_MODEL='gemini-3.8-flash';
+const AI_MODEL='gemini-3.5-flash-lite';
+// Used automatically if the main model is busy or unavailable.
+const AI_FALLBACK_MODEL='gemini-3.8-flash';
+// App Check (protects your Gemini allowance). Paste the reCAPTCHA Enterprise site key between the quotes; leave empty to skip.
+const APP_CHECK_SITE_KEY='6Lf0fj4uAAAAAO_iPnjGEdjgiPiyXw_oHEBaAwLI';
 /* ======================================================================= */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -236,7 +244,20 @@ const STAT={new:'New',learning:'Learning',polishing:'Polishing',ready:'Ready'};
 const SW={S:['S','सा',0,0],r:['R','रे',1,0],R:['R','रे',0,0],g:['G','ग',1,0],G:['G','ग',0,0],m:['M','म',0,0],M:['M','म',0,1],P:['P','प',0,0],d:['D','ध',1,0],D:['D','ध',0,0],n:['N','नि',1,0],N:['N','नि',0,0]};
 const S={items:[],raags:{},sel:null,editing:null,canWrite:true,mode:'loading',script:ls('script')||'dev',theka:ls('theka')==='1',zoom:+(ls('zoom')||1),q:'',fr:'',fs:'',srt:ls('srt')||'revisit',raagEdit:false,loaded:false,tab:ls('tab')==='lyrics'?'lyrics':'notation',sound:ls('sound')==='click'?'click':'tabla',sa:+(ls('sa')??1),htaal:TAALS[ls('htaal')]?ls('htaal'):'teentaal',fill:ls('fill')==='off'?'off':'auto',tpStr:ls('tpstr')||'P',tpVol:+(ls('tpvol')??55),recMix:ls('recmix')==='1'};
 let db=null,toastT;
-const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2600)};
+/* ---------- modes: Read (static), Practice (sound and moving cursor), Edit (full) ---------- */
+const MODES={editor:['read','practice','edit'],practice:['read','practice'],public:['read']};
+const MODE_LABEL={read:'Read',practice:'Practice',edit:'Edit'};
+const role=()=>S.canWrite&&(S.signedIn||!S.fb)?'editor':S.signedIn?'practice':'public';
+const allowed=()=>MODES[role()];
+const canEditUI=()=>S.view==='edit'&&S.canWrite;
+{const qm=new URLSearchParams(location.search).get('mode');S.wantView=MODE_LABEL[qm]?qm:(ls('view')||null);S.view='read'}
+function fixView(){const a=allowed();S.view=a.includes(S.wantView)?S.wantView:a.includes('practice')?'practice':'read'; // last choice if allowed, else the role's default
+  if(S.view!=='edit'&&S.editing)S.editing=null;document.body.dataset.view=S.view}
+function renderModes(){const a=allowed(),el=$('#modes');if(!el)return;el.hidden=a.length<2;
+  el.innerHTML=a.map(m=>`<button class="mb${m===S.view?' on':''}" data-mode="${m}" aria-pressed="${m===S.view}">${MODE_LABEL[m]}</button>`).join('');
+  $('#ro').hidden=a.length>1||role()==='editor'}
+function setView(v){if(!allowed().includes(v)||v===S.view)return;if(v==='read'){stop();tpStop();recStop()}if(v!=='edit')S.editing=null;S.view=v;S.wantView=v;ls('view',v);render()}
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),5200)};
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const dnum=s=>{const[y,m,d]=s.split('-').map(Number);return Math.round(new Date(y,m-1,d)/864e5)};
 const lastP=b=>(b.log&&b.log.length)?[...b.log].sort().pop():null;
@@ -300,7 +321,7 @@ function sectionHTML(sec,si,T){
     });
     h+='</div>';
   }
-  return `<section class="sec"><div class="sech"><h3>${esc(sec.name||'Bandish')}</h3>${sec.start>1?`<span class="from">from matra ${sec.start}</span>`:''}${S.mode==='detail'?`<button class="btn sm ghost" data-play="${si}" aria-label="Play taal from this section">▶ Play here</button>`:''}</div>${h}${sec.notes.map(x=>`<p class="snote">${esc(x)}</p>`).join('')}</section>`;
+  return `<section class="sec"><div class="sech"><h3>${esc(sec.name||'Bandish')}</h3>${sec.start>1?`<span class="from">from matra ${sec.start}</span>`:''}${S.mode==='detail'&&S.view!=='read'?`<button class="btn sm ghost" data-play="${si}" aria-label="Play taal from this section">▶ Play here</button>`:''}</div>${h}${sec.notes.map(x=>`<p class="snote">${esc(x)}</p>`).join('')}</section>`;
 }
 function notationHTML(txt,taal){
   const secs=parseNotation(txt);
@@ -309,7 +330,7 @@ function notationHTML(txt,taal){
 }
 const SECRE=/^(sthayi|sthai|asthai|antara|antra|sanchari|abhog|abhoga|स्थायी|अस्थायी|अंतरा|अन्तरा|संचारी|आभोग)(\s*[\d२-९]*)?\s*[:：]?\s*$/i;
 function lyricsHTML(b){
-  if(!b.lyrics)return `<div class="lyr"><p class="empty-note">No lyrics yet.${S.canWrite?' Use Edit to add the words, with a line saying Sthayi or Antara before each part.':''}</p></div>`;
+  if(!b.lyrics)return `<div class="lyr"><p class="empty-note">No lyrics yet.${canEditUI()?' Use Edit to add the words, with a line saying Sthayi or Antara before each part.':''}</p></div>`;
   let h='',open=false;
   for(const raw of String(b.lyrics).split('\n')){
     const l=raw.trim();
@@ -382,9 +403,9 @@ function renderList(){
 
 /* ---------- views ---------- */
 function homeHTML(){
-  if(S.fb&&S.needSignIn)return `<div class="home"><h1>Sign in to open your bahi</h1><p>Your bandishes are kept in your Firebase database. Sign in with the Google account the notebook's owner added, and they'll appear on every device you use.</p><div class="bar"><button class="btn pri" data-act="signin">Sign in with Google</button></div><div style="margin-top:26px">${tablaCard()}</div></div>`;
+  if(S.fb&&S.needSignIn)return `<div class="home"><h1>Sign in to open your bahi</h1><p>Your bandishes are kept in your Firebase database. Sign in with the Google account the notebook's owner added, and they'll appear on every device you use.</p><div class="bar"><button class="btn pri" data-act="signin">Sign in with Google</button></div><div style="margin-top:26px">${S.view!=='read'?tablaCard():''}</div></div>`;
   const it=S.items;
-  if(S.loaded&&!it.length)return `<div class="home"><h1>Your bandish notebook</h1><p>Add each bandish as Harshad ji teaches it: raag, taal, the bols and the swaras. It is laid out in taal avartans, ready to open mid-riyaz.</p>${S.canWrite?'<div class="bar"><button class="btn pri" data-act="add">+ Add your first bandish</button></div>':''}<div style="margin-top:22px">${HELP.replace('<details','<details open')}</div></div>`;
+  if(S.loaded&&!it.length)return `<div class="home"><h1>Your bandish notebook</h1><p>Add each bandish as Harshad ji teaches it: raag, taal, the bols and the swaras. It is laid out in taal avartans, ready to open mid-riyaz.</p>${canEditUI()?'<div class="bar"><button class="btn pri" data-act="add">+ Add your first bandish</button></div>':''}<div style="margin-top:22px">${HELP.replace('<details','<details open')}</div></div>`;
   const rev=[...it].filter(b=>b.status!=='new').sort((x,y)=>(since(y)??1e5)-(since(x)??1e5)).slice(0,4);
   const days=new Map();it.forEach(b=>(b.log||[]).forEach(d=>days.set(d,(days.get(d)||0)+1)));
   const t=dnum(today());let heat='',wk=0;
@@ -395,7 +416,7 @@ function homeHTML(){
   <div class="rev">${rev.map(b=>`<button class="rv" data-id="${esc(b.id)}"><span class="crumb">${esc(b.raag||'—')} · ${esc(tx(b).name)}</span><b>${esc(b.title||'Untitled')}</b><small>Last sung ${ago(since(b))}</small></button>`).join('')||'<p class="empty-note">Mark a bandish as Learning to see it here.</p>'}</div>
   ${hourHTML()}
   <div class="stats"><div><b>${it.length}</b>bandishes</div><div><b>${rc}</b>raags</div><div><b>${wk}</b>days of riyaz this week</div></div>
-  ${tablaCard()}
+  ${S.view!=='read'?tablaCard():''}
   <div class="cards"><div class="card"><h4>Riyaz days · last 12 weeks</h4><div class="heat">${heat}</div><small class="empty-note">Darker = more bandishes sung that day.</small></div><div class="card">${HELP.replace('<details','<details open')}</div></div></div>`;
 }
 function tablaCard(){
@@ -415,26 +436,25 @@ function detailHTML(b){
    ${[['aaroh','Aaroh'],['avroh','Avroh'],['pakad','Pakad / chalan']].map(([k,l])=>`<label class="wide">${l}<input class="in" name="${k}" value="${esc(r[k])}" placeholder="e.g. .N R G M D N S'"></label>`).join('')}
    <label class="wide">Notes<textarea class="in" name="notes" rows="3">${esc(r.notes)}</textarea></label></div>
    <div class="bar"><button class="btn pri sm" data-act="saveraag">Save raag</button><button class="btn sm" data-act="cancelraag">Cancel</button></div></div>`
-  :`<div class="card"><h4>Raag ${esc(b.raag||'—')}${S.canWrite&&b.raag?'<button class="btn sm ghost" data-act="editraag">Edit</button>':''}</h4>${Object.values(r).some(Boolean)?`<dl class="rg">${r.thaat?`<dt>Thaat</dt><dd>${esc(r.thaat)}</dd>`:''}${r.jati?`<dt>Jati</dt><dd>${esc(r.jati)}</dd>`:''}${r.aaroh?`<dt>Aaroh</dt><dd>${lineHTML(r.aaroh)}</dd>`:''}${r.avroh?`<dt>Avroh</dt><dd>${lineHTML(r.avroh)}</dd>`:''}${r.pakad?`<dt>Pakad</dt><dd>${lineHTML(r.pakad)}</dd>`:''}${r.vadi||r.samvadi?`<dt>Vadi / samvadi</dt><dd>${esc(r.vadi||'—')} / ${esc(r.samvadi||'—')}</dd>`:''}${r.samay?`<dt>Samay</dt><dd>${esc(r.samay)}</dd>`:''}${raagPrahar(b.raag)!=null?`<dt>Prahar</dt><dd>${esc(praharText(raagPrahar(b.raag)))}</dd>`:''}</dl>${r.notes?`<p class="pre" style="margin-top:8px">${esc(r.notes)}</p>`:''}`:`<p class="empty-note">Aaroh, avroh and pakad for ${esc(b.raag||'this raag')} — shared by every bandish in it.</p>`}</div>`;
+  :`<div class="card"><h4>Raag ${esc(b.raag||'—')}${canEditUI()&&b.raag?'<button class="btn sm ghost" data-act="editraag">Edit</button>':''}</h4>${Object.values(r).some(Boolean)?`<dl class="rg">${r.thaat?`<dt>Thaat</dt><dd>${esc(r.thaat)}</dd>`:''}${r.jati?`<dt>Jati</dt><dd>${esc(r.jati)}</dd>`:''}${r.aaroh?`<dt>Aaroh</dt><dd>${lineHTML(r.aaroh)}</dd>`:''}${r.avroh?`<dt>Avroh</dt><dd>${lineHTML(r.avroh)}</dd>`:''}${r.pakad?`<dt>Pakad</dt><dd>${lineHTML(r.pakad)}</dd>`:''}${r.vadi||r.samvadi?`<dt>Vadi / samvadi</dt><dd>${esc(r.vadi||'—')} / ${esc(r.samvadi||'—')}</dd>`:''}${r.samay?`<dt>Samay</dt><dd>${esc(r.samay)}</dd>`:''}${raagPrahar(b.raag)!=null?`<dt>Prahar</dt><dd>${esc(praharText(raagPrahar(b.raag)))}</dd>`:''}</dl>${r.notes?`<p class="pre" style="margin-top:8px">${esc(r.notes)}</p>`:''}`:`<p class="empty-note">Aaroh, avroh and pakad for ${esc(b.raag||'this raag')} — shared by every bandish in it.</p>`}</div>`;
   return `<article><div class="dhead"><div class="crumb">${esc([b.raag&&'Raag '+b.raag,T.name+' ('+T.n+')',b.laya,b.type].filter(Boolean).join(' · '))}</div><h1>${esc(b.title||'Untitled')}</h1>
   <div class="chips"><span class="tag">${esc(STAT[b.status]||'New')}</span><span>Last sung ${ago(d)}</span>${b.composer?`<span>Composer: ${esc(b.composer)}</span>`:''}${b.learnedFrom?`<span>From ${esc(b.learnedFrom)}${b.lessonDate?', '+esc(fmtD(b.lessonDate)):''}</span>`:''}${link}${(b.tags||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div></div>
   <div class="tools">
-   ${S.canWrite?`<button class="btn${done?' on':''}" data-act="practiced" aria-pressed="${done}">${done?'✓ Sung today':'Mark sung today'}</button><span class="sep"></span>`:''}
-   ${playerHTML(T,bpm)}
-   <span class="sep"></span>
+   ${S.canWrite&&S.view!=='read'?`<button class="btn${done?' on':''}" data-act="practiced" aria-pressed="${done}">${done?'✓ Sung today':'Mark sung today'}</button><span class="sep"></span>`:''}
+   ${S.view!=='read'?playerHTML(T,bpm)+'<span class="sep"></span>':''}
    <button class="btn sm" data-act="script" title="Swara script">${S.script==='dev'?'सा → S':'S → सा'}</button>
    <button class="btn sm${S.theka?' on':''}" data-act="theka">Theka</button>
    <button class="btn sm" data-z="-1" aria-label="Smaller notation">A−</button><button class="btn sm" data-z="1" aria-label="Larger notation">A+</button>
    <button class="btn sm" data-act="focus">${document.body.classList.contains('focus')?'Exit focus':'Focus'}</button>
    <button class="btn sm" data-act="print">Print</button>
-   ${S.canWrite?'<button class="btn sm" data-act="edit">Edit</button>':''}
+   ${canEditUI()?'<button class="btn sm" data-act="edit">Edit</button>':''}
   </div>
   <div class="tabs" role="tablist"><button role="tab" class="tb${S.tab==='notation'?' on':''}" data-tab="notation" aria-selected="${S.tab==='notation'}">Notation</button><button role="tab" class="tb${S.tab==='lyrics'?' on':''}" data-tab="lyrics" aria-selected="${S.tab==='lyrics'}">Lyrics</button></div>
   ${S.tab==='lyrics'?lyricsHTML(b):`<div class="nota" style="--z:${S.zoom}">${notationHTML(b.notation,b.taal)}</div>`}
   <div class="cards">
    ${b.notes?`<div class="card"><h4>Guru's instructions</h4><p class="pre">${esc(b.notes)}</p></div>`:''}
    ${raagCard}
-   ${recCard()}
+   ${S.view!=='read'?recCard():''}
    <div class="card"><h4>Riyaz log</h4><div>${(b.log||[]).length} sessions · last ${ago(d)}</div><div class="log">${[...(b.log||[])].sort().reverse().slice(0,24).map(x=>`<span>${esc(fmtD(x))}</span>`).join('')}</div></div></div></article>`;
 }
 function editHTML(b){
@@ -468,7 +488,7 @@ function readForm(){
 const preview=()=>{const pv=$('#pv');if(pv)pv.innerHTML=notationHTML($('#nt').value,$('#ef [name=taal]').value)};
 
 function render(){
-  $('#add').hidden=!S.canWrite;
+  fixView();renderModes();$('#add').hidden=!canEditUI();$('#imp').hidden=!canEditUI();
   renderList();
   document.body.classList.toggle('v-main',!!(S.sel||S.editing));document.body.classList.toggle('v-list',!(S.sel||S.editing));
   if(S.editing)return; // never clobber an open form
@@ -670,12 +690,14 @@ function fileToB64(file){
     const fr=new FileReader();fr.onload=()=>res({data:String(fr.result).split(',')[1],mime:file.type||'image/jpeg'});fr.onerror=()=>rej(fr.error);fr.readAsDataURL(file);
   });
 }
-function aiErr(e){const m=String((e&&e.message)||e||'');
-  if(/quota|429|RESOURCE_EXHAUSTED|rate/i.test(m))return 'The free AI limit is used up for now. Try again later or tomorrow.';
-  if(/api-not-enabled|has not been used|SERVICE_DISABLED|PERMISSION_DENIED|403/i.test(m))return 'Gemini refused the request. Check that AI Logic is enabled in the Firebase console (and App Check, if on, allows this site).';
-  if(/too large|payload|413/i.test(m))return 'That file is too large. Try a photo of a single page.';
-  if(/fetch|network|Failed to/i.test(m))return 'Could not reach Gemini. Check your connection and try again.';
-  return 'Could not read the photo: '+m.slice(0,140)}
+function aiErr(e){const m=String((e&&e.message)||e||''),t=m+' '+String((e&&(e.code||e.status))||'');let hint='';
+  if(/\b429\b|RESOURCE_EXHAUSTED|quota/i.test(t))hint='The free AI limit seems to be used up for now. ';
+  else if(/\b(500|502|503|504)\b|high demand|overloaded|UNAVAILABLE/i.test(t))hint='Gemini is overloaded right now (both models were tried). Please try again in a few minutes. ';
+  else if(/\b404\b|NOT_FOUND|not found|is not supported/i.test(t))hint='Gemini does not recognise the model set in the page (AI_MODEL). ';
+  else if(/api-not-enabled|SERVICE_DISABLED|has not been used|PERMISSION_DENIED|\b403\b|app-check|appcheck/i.test(t))hint='Gemini refused the request. Check that AI Logic is enabled for this project (and App Check, if on, allows this site). ';
+  else if(/too large|payload|\b413\b/i.test(t))hint='That file is too large. Try a photo of a single page. ';
+  else if(/Failed to fetch|NetworkError|network/i.test(t))hint='Could not reach Gemini. Check your connection. ';
+  return hint+'Details: '+m.slice(0,300)}
 function aiFill(o){
   const f=$('#ef'),nt=$('#nt');if(!f||!nt||!o||typeof o!=='object')return;
   const fresh=(S.editing&&S.editing._new)||!nt.value.trim();
@@ -698,20 +720,32 @@ async function aiRead(file){
   if(file.size>18e6){toast('That file is too large. Try a photo of a single page.');return}
   const btn=$('#aibtn');if(btn)btn.classList.add('busy');
   try{
-    set('Preparing the photo…');
+    {const x=$('#aistat');if(x)x.classList.remove('aierr')}set('Preparing the photo…');
     const {data,mime}=await fileToB64(file);
     set('Reading the notation… this can take up to a minute.');
     const AI=await import(FBX.base+'firebase-ai.js');
     const ai=AI.getAI(FBX.app,{backend:new AI.GoogleAIBackend()});
-    const model=AI.getGenerativeModel(ai,{model:AI_MODEL,generationConfig:{responseMimeType:'application/json',temperature:.1}});
-    const res=await model.generateContent([AI_PROMPT,{inlineData:{data,mimeType:mime}}]);
+    const busy=e=>/\b(500|502|503|504)\b|high demand|overloaded|UNAVAILABLE|INTERNAL|try again later/i.test(String((e&&e.message)||e));
+    const wait=ms=>new Promise(r=>setTimeout(r,ms));
+    const tries=[[AI_MODEL,0],[AI_MODEL,4000],[AI_FALLBACK_MODEL,0],[AI_FALLBACK_MODEL,6000]];
+    const quota=e=>/\b429\b|RESOURCE_EXHAUSTED|quota/i.test(String((e&&e.message)||e));
+    let res,lastErr,skip=null;
+    for(const[name,delay]of tries){
+      if(name===skip)continue;
+      if(delay){set(`Gemini is busy, trying again in ${delay/1000} seconds…`);await wait(delay)}
+      if(name!==AI_MODEL)set('Trying the other Gemini model…');
+      try{const model=AI.getGenerativeModel(ai,{model:name,generationConfig:{responseMimeType:'application/json',temperature:.1}});
+        res=await model.generateContent([AI_PROMPT,{inlineData:{data,mimeType:mime}}]);break}
+      catch(e){lastErr=e;if(quota(e)){skip=name;continue}if(!busy(e))throw e}
+    }
+    if(!res)throw lastErr;
     let out;try{out=JSON.parse(res.response.text().trim().replace(/^```(?:json)?\s*|\s*```$/g,''))}catch(e){throw new Error('The reply could not be understood. Try again, or use a clearer photo.')}
     aiFill(out);set('Done. Check every line against the photo, then save.');
-  }catch(e){console.error(e);set('');toast(aiErr(e))}
+  }catch(e){console.error(e);const msg=aiErr(e);set(msg);const x=$('#aistat');if(x)x.classList.add('aierr');toast('Could not read the photo. See the message by the button.')}
   finally{const b=$('#aibtn');if(b)b.classList.remove('busy');const fi=$('#aifile');if(fi)fi.value=''}
 }
 function aiBox(){
-  if(!(S.fb&&S.signedIn&&S.canWrite))return '';
+  if(!(S.fb&&S.signedIn&&canEditUI()))return '';
   return `<div class="aibox"><div class="aitext"><b>Read notation from a photo</b><small>Take or choose a photo of the notation page. Gemini fills in the form; check every line against the photo before saving.</small></div>
   <label class="btn pri sm" id="aibtn"><input type="file" id="aifile" accept="image/*,application/pdf" hidden>Choose photo</label><span id="aistat" class="empty-note" role="status"></span>
   <div id="aidoubt" class="aidoubt" hidden></div></div>`;
@@ -723,7 +757,7 @@ async function act(a,el){
   if(a==='print'&&b){printBandish(b);return}
   if(a==='signin'){AUTH&&AUTH.signIn();return}
   if(a==='add'){openEdit({_new:true,taal:'teentaal',laya:'Madhya',status:'learning',learnedFrom:'Harshad Kamble (Swargyan)',lessonDate:today(),tags:[],log:[]});return}
-  if(a==='edit'&&b){openEdit({...b});return}
+  if(a==='edit'&&b){if(!canEditUI())return;openEdit({...b});return}
   if(a==='cancel'){const e=S.editing;S.editing=null;S.sel=e&&!e._new?e.id:S.sel;render();return}
   if(a==='save'){
     const f=$('#ef');if(!f.reportValidity())return;
@@ -752,7 +786,7 @@ function exportDlg(){
   $('#cpy').onclick=async()=>{try{await navigator.clipboard.writeText(data);toast('Copied')}catch(e){$('#dlgc textarea').select();toast('Select all and copy')}};
 }
 function importDlg(){
-  if(!S.canWrite){toast('This notebook is view-only for you.');return}
+  if(!canEditUI()){toast('Switch to Edit mode to restore a backup.');return}
   dialog(`<h2>Restore from a backup</h2><p>Paste the backup text. Bandishes with the same id are replaced; others are added.</p><textarea class="in" id="impt" rows="10" style="width:100%;font:12px ui-monospace,monospace"></textarea><div class="bar"><button class="btn pri" id="doimp">Restore</button><button class="btn" data-act="close">Cancel</button></div>`);
   $('#doimp').onclick=async()=>{let d;try{d=JSON.parse($('#impt').value)}catch(e){toast('That is not a valid backup.');return}
     const bs=Array.isArray(d.bandishes)?d.bandishes:[];closeDlg();let n=0;
@@ -763,7 +797,8 @@ function importDlg(){
 
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-act],[data-id],[data-play],[data-bpm],[data-z],[data-tab],[data-recdel]');if(!t)return;
+  const t=e.target.closest('[data-act],[data-id],[data-play],[data-bpm],[data-z],[data-tab],[data-recdel],[data-mode]');if(!t)return;
+  if(t.dataset.mode)return setView(t.dataset.mode);
   if(t.dataset.act)return act(t.dataset.act,t);
   if(t.dataset.tab){S.tab=t.dataset.tab;ls('tab',S.tab);stop();render();return}
   if(t.dataset.id)return go(t.dataset.id);
@@ -790,7 +825,7 @@ document.addEventListener('click',e=>{const id=e.target.closest('button')?.id;
 $('#dlg').addEventListener('click',e=>{if(e.target.id==='dlg')closeDlg()});
 $('#homebtn').onclick=()=>go(null);
 $('#back').onclick=()=>{if(S.editing){act('cancel');return}go(null);document.body.classList.add('v-list');document.body.classList.remove('v-main')};
-$('#add').onclick=()=>{if(!S.canWrite){toast('This notebook is view-only for you.');return}act('add')};
+$('#add').onclick=()=>{if(!canEditUI()){toast('Switch to Edit mode to add a bandish.');return}act('add')};
 $('#q').oninput=e=>{S.q=e.target.value;renderList()};
 $('#fr').onchange=e=>{S.fr=e.target.value;renderList()};
 $('#fs').onchange=e=>{S.fs=e.target.value;renderList()};
@@ -799,7 +834,7 @@ $('#exp').onclick=exportDlg;$('#imp').onclick=importDlg;
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){if($('#dlg').classList.contains('open'))return closeDlg();if(document.body.classList.contains('focus'))return act('focus')}
   if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||''))return;
-  if(!S.editing&&(S.mode==='detail'||S.mode==='home')){if(e.key===' '){e.preventDefault();toggle()}else if(e.key==='f')act('focus')}
+  if(!S.editing&&(S.mode==='detail'||S.mode==='home')){if(e.key===' '&&S.view!=='read'){e.preventDefault();toggle()}else if(e.key==='f')act('focus')}
 });
 window.addEventListener('hashchange',()=>{const m=location.hash.match(/^#b-([A-Za-z0-9_-]+)$/);const id=m?m[1]:null;if(id!==S.sel&&!S.editing){S.sel=id;render()}});
 {const m=location.hash.match(/^#b-([A-Za-z0-9_-]+)$/);if(m)S.sel=m[1]}
@@ -824,6 +859,7 @@ async function firebaseBoot(){
   const base='https://www.gstatic.com/firebasejs/'+FB_VER+'/';
   const [A,Au,F]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js'),import(base+'firebase-firestore.js')]);
   const app=A.initializeApp(FIREBASE_CONFIG);FBX={app,base};
+  if(APP_CHECK_SITE_KEY){try{const AC=await import(base+'firebase-app-check.js');AC.initializeAppCheck(app,{provider:new AC.ReCaptchaEnterpriseProvider(APP_CHECK_SITE_KEY),isTokenAutoRefreshEnabled:true})}catch(e){console.error('App Check',e)}}
   let fs;try{fs=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})})}catch(e){fs=F.getFirestore(app)}
   const auth=Au.getAuth(app);
   const fdb={
@@ -847,7 +883,7 @@ async function firebaseBoot(){
       db=fdb;S.loaded=false;render();startStore();
     }else{
       // Signed out: open the notebook read-only. If the Firestore rules still require sign-in, the read is refused and the sign-in screen shows instead.
-      S.signedIn=false;S.canWrite=false;S.needSignIn=false;S.editing=null;S.items=[];S.raags={};
+      S.signedIn=false;S.canWrite=false;S.needSignIn=false;S.editing=null;tpStop();recStop();S.items=[];S.raags={};
       $('#who').textContent='';ab.textContent='Sign in';$('#ro').hidden=false;
       db=fdb;S.loaded=false;render();startStore();
     }
