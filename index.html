@@ -197,6 +197,8 @@ body.v-main .side{display:none}body.v-list .main{display:none}.back{display:inli
 .addent{margin-top:auto;align-self:flex-start;min-height:30px}.addb:hover,.addent:hover,.x:hover{background:var(--sel)}.x{color:var(--mute);font-size:15px;line-height:1}
 .csn p{margin:2px 0}.csn h4 .btn{margin-left:auto}.csn .ent{font-size:15px;margin:2px 0}
 @media(max-width:700px){.cal{grid-template-columns:minmax(0,1fr)}.wdh,.day.pad,.day.empty{display:none}.day{min-height:0;padding:10px 12px}.dn .wd{display:inline}.ent{font-size:15px}.ct{font-size:12px}}
+.zoom{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;background:var(--panel);border-radius:12px;padding:10px 14px;margin:6px 0 10px;font-size:14px}
+.zoom span{color:var(--mute)}.join{color:var(--red);font-weight:700;margin-left:4px}
 @media(prefers-reduced-motion:reduce){.cell,.toast{transition:none}}
 </style></head><body class="v-list">
 <header class="top">
@@ -261,7 +263,7 @@ const TYPES=['Bada khayal','Chhota khayal','Tarana','Dhrupad','Dhamar','Thumri',
 const STAT={new:'New',learning:'Learning',polishing:'Polishing',ready:'Ready'};
 const SW={S:['S','सा',0,0],r:['R','रे',1,0],R:['R','रे',0,0],g:['G','ग',1,0],G:['G','ग',0,0],m:['M','म',0,0],M:['M','म',0,1],P:['P','प',0,0],d:['D','ध',1,0],D:['D','ध',0,0],n:['N','नि',1,0],N:['N','नि',0,0]};
 const S={items:[],raags:{},sel:null,editing:null,canWrite:true,mode:'loading',script:ls('script')||'dev',theka:ls('theka')==='1',zoom:+(ls('zoom')||1),q:'',fr:'',fs:'',srt:ls('srt')||'revisit',raagEdit:false,loaded:false,tab:ls('tab')==='lyrics'?'lyrics':'notation',sound:ls('sound')==='click'?'click':'tabla',sa:+(ls('sa')??1),htaal:TAALS[ls('htaal')]?ls('htaal'):'teentaal',fill:ls('fill')==='off'?'off':'auto',tpStr:ls('tpstr')||'P',tpVol:+(ls('tpvol')??55),recMix:ls('recmix')==='1'};
-let db=null,toastT;S.classes={};S.page=null;S.calMonth=null;
+let db=null,toastT;S.classes={};S.settings={};S.page=null;S.calMonth=null;
 /* ---------- modes: Read (static), Practice (sound and moving cursor), Edit (full) ---------- */
 const MODES={editor:['read','practice','edit'],practice:['read','practice'],public:['read']};
 const MODE_LABEL={read:'Read',practice:'Practice',edit:'Edit'};
@@ -377,7 +379,7 @@ const HELP=`<details class="help"><summary>How to type notation</summary>
 const wq={};
 const queue=(k,fn)=>{wq[k]=(wq[k]||Promise.resolve()).then(fn).catch(e=>{if(e&&(e.code==='invalid_argument'||e.code==='permission-denied')){S.canWrite=false;$('#ro').hidden=false;toast('This notebook is view-only for you.')}else if(e&&e.code==='quota_exceeded')toast('Storage is full — remove a few entries.');else toast('Could not save — try again.');render()});return wq[k]};
 const local={get(){try{return JSON.parse(localStorage.getItem('bb-data'))||{b:{},r:{},c:{}}}catch(e){return{b:{},r:{},c:{}}}},put(d){try{localStorage.setItem('bb-data',JSON.stringify(d))}catch(e){toast('This browser would not save.')}},
-  load(){const d=this.get();S.items=Object.entries(d.b).map(([id,v])=>({id,...v}));S.raags=d.r||{};S.classes=d.c||{}}};
+  load(){const d=this.get();S.items=Object.entries(d.b).map(([id,v])=>({id,...v}));S.raags=d.r||{};S.classes=d.c||{};S.settings=d.s||{}}};
 function saveB(id,data){
   if(db)return queue('b/'+id,()=>db.doc('bandishes/'+id).set(data));
   const d=local.get();d.b[id]=data;local.put(d);local.load();render();return Promise.resolve();
@@ -822,7 +824,7 @@ function calHTML(){
     const date=`${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`,cl=classesOn(date),its=calItems(date),dt=pdate(date);
     const c='day'+(cl.length?' cls':'')+(its.length?' has':'')+(date===td?' today':'')+(!cl.length&&!its.length?' empty':'');
     cells+=`<div class="${c}"><div class="dn"><b>${d}</b><span class="wd">${dt.toLocaleDateString(undefined,{weekday:'short'})}</span>${date===td?'<span class="tdy">Today</span>':''}</div>
-      ${cl.map(x=>`<div class="ct">${b?'':'Batch '+x.batch+' · '}${esc(x.time)}</div>`).join('')}
+      ${cl.map(x=>`<div class="ct">${b?'':'Batch '+x.batch+' · '}${esc(x.time)}${date>=td&&zoom()&&seeZoom()?` <a class="join" href="${esc(zoom().url)}" target="_blank" rel="noopener">Join</a>`:''}</div>`).join('')}
       ${its.map((it,i)=>itemHTML(it,date,i)).join('')}
       ${canEditUI()?`<button class="addent" data-calday="${date}" aria-label="Add an entry for ${esc(fmtD(date))}">+ Entry</button>`:''}</div>`;
   }
@@ -830,16 +832,41 @@ function calHTML(){
   return `<div class="calv"><div class="crumb">Swargyan Music Academy · online classes (IST)</div><h1>Class calendar</h1>
   <div class="calbar"><div class="calnav"><button class="btn sm" data-calmove="-1" aria-label="Previous month">‹</button><b>${esc(mname)}</b><button class="btn sm" data-calmove="1" aria-label="Next month">›</button><button class="btn sm ghost" data-calmove="0">Today</button></div>
   <label class="calb">Batch <select id="calbatch" class="mini">${opt}</select></label></div>
+  ${zoomBar()}
   <p class="empty-note">${canEditUI()?'Use + Entry on a day to note the raags and bandishes taught, sung or practiced. A bandish already in the notebook becomes a link; otherwise + add creates it.':isEditorRole()?'Switch to Edit mode to add entries.':'Raag (bandish) for each class. Bandishes in the notebook are links.'}</p>
   <div class="cal">${cells}</div></div>`;
 }
+/* class link: kept in Firestore settings/zoom, readable only by signed-in people (see the Firestore rules) */
+const zoom=()=>{const z=S.settings.zoom||{};return /^https:\/\//i.test(z.url||'')?z:null};
+const seeZoom=()=>!S.fb||S.signedIn;
+function slot(str){const m=String(str).match(/(\d+):(\d+)\s*[–-]\s*(\d+):(\d+)\s*(am|pm)/i);if(!m)return null;
+  const h=x=>{x=+x%12;return m[5].toLowerCase()==='pm'?x+12:x};return{s:h(m[1])*60+ +m[2],e:h(m[3])*60+ +m[4]}}
+function classNow(){const n=new Date(),k=ymd(n),mins=n.getHours()*60+n.getMinutes();
+  return classesOn(k).find(x=>{const t=slot(x.time);return t&&mins>=t.s-15&&mins<t.e})||null}
+function zoomBar(){
+  const z=zoom();
+  if(!seeZoom())return `<p class="zoom">Online class link: sign in to see it.</p>`;
+  return `<div class="zoom">${z?`<a class="btn sm pri" href="${esc(z.url)}" target="_blank" rel="noopener">Join class on Zoom</a><span>${z.mid?'Meeting ID '+esc(z.mid):''}${z.mid&&z.pass?' · ':''}${z.pass?'Passcode '+esc(z.pass):''}</span>`:'<span class="empty-note">No class link set yet.</span>'}${canEditUI()?`<button class="btn sm ghost" data-act="zoomset">${z?'Change link':'Set class link'}</button>`:''}</div>`;
+}
+function zoomDlg(){const z=S.settings.zoom||{};
+  dialog(`<h2>Class link</h2><p class="empty-note">Shown on every class day to people who are signed in. Not shown to visitors.</p>
+  <div class="form" id="zf"><label class="wide">Zoom link<input class="in" name="url" type="url" value="${esc(z.url)}" placeholder="https://…zoom.us/j/…"></label>
+  <label>Meeting ID<input class="in" name="mid" value="${esc(z.mid)}"></label><label>Passcode<input class="in" name="pass" value="${esc(z.pass)}"></label></div>
+  <div class="bar"><button class="btn pri" data-act="zoomsave">Save link</button><button class="btn" data-act="close">Cancel</button></div>`)}
+async function zoomSave(){const g=n=>{const el=$('#zf [name='+n+']');return el?el.value.trim():''};const url=g('url');
+  if(url&&!/^https:\/\//i.test(url)){toast('The link should start with https://');return}
+  const data={url,mid:g('mid'),pass:g('pass'),updated:Date.now()};closeDlg();S.settings={...S.settings,zoom:data};render();
+  if(db)await queue('s/zoom',()=>db.doc('settings/zoom').set(data));else{const d=local.get();d.s=d.s||{};d.s.zoom=data;local.put(d);local.load();render()}
+  toast('Class link saved')}
 function classSnippet(){
   const td=today(),dates=Object.keys(S.classes).filter(k=>/^\d{4}-\d\d-\d\d$/.test(k)&&calItems(k).length).sort();
   const last=dates.filter(d=>d<=td).pop();let next=null;
-  if(myBatch()){for(let i=0;i<14&&!next;i++){const d=new Date();d.setDate(d.getDate()+i);const k=ymd(d),cl=classesOn(k);if(cl.length)next={k,t:cl[0].time}}}
-  if(!last&&!next)return '';
+  if(myBatch()){const nm=new Date().getHours()*60+new Date().getMinutes();for(let i=0;i<14&&!next;i++){const d=new Date();d.setDate(d.getDate()+i);const k=ymd(d),cl=classesOn(k).filter(x=>{const t=slot(x.time);return i>0||!t||t.e>nm});if(cl.length)next={k,t:cl[0].time}}}
+  const live=classNow(),z=zoom()&&seeZoom()?zoom():null;
+  if(!last&&!next&&!live)return '';
   return `<div class="card csn"><h4>Classes<button class="btn sm ghost" data-act="cal">Open calendar</button></h4>
-   ${next?`<p><b>Next class:</b> ${esc(pdate(next.k).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}))}, ${esc(next.t)}</p>`:''}
+   ${live&&z?`<p><a class="btn pri" href="${esc(z.url)}" target="_blank" rel="noopener">Class is on now, join on Zoom</a></p>`:''}
+   ${next?`<p><b>Next class:</b> ${esc(pdate(next.k).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}))}, ${esc(next.t)}${z?` · <a href="${esc(z.url)}" target="_blank" rel="noopener">Zoom link</a>`:''}</p>`:''}
    ${last?`<p><b>Last class, ${esc(pdate(last).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}))}:</b></p>${calItems(last).map((it,i)=>itemHTML(it,last,i)).join('')}`:''}</div>`;
 }
 function entryDlg(date){
@@ -882,6 +909,8 @@ async function act(a,el){
   const b=S.items.find(x=>x.id===S.sel);
   if(a==='print'&&b){printBandish(b);return}
   if(a==='cal'){goCal();return}
+  if(a==='zoomset'){if(canEditUI())zoomDlg();return}
+  if(a==='zoomsave'){if(canEditUI())zoomSave();return}
   if(a==='addfrom'){if(!canEditUI())return;S.page=null;openEdit({_new:true,taal:'teentaal',laya:'Madhya',status:'learning',learnedFrom:'Harshad Kamble (Swargyan)',lessonDate:el.dataset.date||today(),raag:el.dataset.raag||'',title:el.dataset.title||'',tags:[],log:[]});return}
   if(a==='signin'){AUTH&&AUTH.signIn();return}
   if(a==='add'){openEdit({_new:true,taal:'teentaal',laya:'Madhya',status:'learning',learnedFrom:'Harshad Kamble (Swargyan)',lessonDate:today(),tags:[],log:[]});return}
@@ -987,6 +1016,7 @@ function startStore(){
   },err=>{clearTimeout(tm);S.loaded=true;
     if(S.fb&&!S.signedIn&&err&&err.code==='permission-denied'){S.needSignIn=true;render();return}
     bn.hidden=false;bn.textContent=err&&err.code==='permission-denied'?`This Google account (${$('#who').textContent}) isn’t on the notebook’s list. Ask the owner to add it, or sign out and use another account.`:'Your saved bandishes could not be loaded right now.';render()}));
+  unsub.push(db.collection('settings').onSnapshot(snap=>{const c={};snap.docs.forEach(d=>c[d.id]={...d.data()});S.settings=c;if(!S.editing)render()},()=>{S.settings={}}));
   unsub.push(db.collection('classes').onSnapshot(snap=>{const c={};snap.docs.forEach(d=>c[d.id]={...d.data()});S.classes=c;if(!S.editing)render()},()=>{}));
   unsub.push(db.collection('raags').onSnapshot(snap=>{const r={};snap.docs.forEach(d=>r[d.id]={...d.data()});S.raags=r;if(!S.editing&&!S.raagEdit)render()},()=>{}));
 }
