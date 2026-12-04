@@ -199,6 +199,15 @@ body.v-main .side{display:none}body.v-list .main{display:none}.back{display:inli
 @media(max-width:700px){.cal{grid-template-columns:minmax(0,1fr)}.wdh,.day.pad,.day.empty{display:none}.day{min-height:0;padding:10px 12px}.dn .wd{display:inline}.ent{font-size:15px}.ct{font-size:12px}}
 .zoom{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;background:var(--panel);border-radius:12px;padding:10px 14px;margin:6px 0 10px;font-size:14px}
 .zoom span{color:var(--mute)}.join{color:var(--red);font-weight:700;margin-left:4px}
+.ents{display:flex;flex-wrap:wrap;align-items:center;gap:0 4px;font-weight:600}.ents a{color:var(--red);text-decoration:none}.ents a:hover{text-decoration:underline}
+.sepd{color:var(--mute);font-weight:400}.ent{display:inline-flex;align-items:center}.ent .addb,.ent .x{padding:0 4px;min-height:24px}
+.zl{border:0;background:transparent;color:var(--mute);font:600 11px var(--fb);cursor:pointer;padding:1px 4px;border-radius:5px;margin-left:2px}.zl:hover{background:var(--sel);color:var(--red)}
+.zn{font-size:12px;margin:-4px 0 8px}
+.scope{border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:14px 0 0;display:flex;flex-direction:column;gap:6px}.scope legend{font-size:13px;color:var(--mute);font-weight:600;padding:0 4px}
+.scope label{display:flex;align-items:center;gap:8px;min-height:32px}.scope input{width:18px;height:18px}
+.crumb a{color:inherit;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px}
+.hist{padding-left:20px;margin:6px 0}.hist li{margin:4px 0}
+.csn .ents{font-size:16px;margin:2px 0 4px}
 @media(prefers-reduced-motion:reduce){.cell,.toast{transition:none}}
 </style></head><body class="v-list">
 <header class="top">
@@ -263,7 +272,7 @@ const TYPES=['Bada khayal','Chhota khayal','Tarana','Dhrupad','Dhamar','Thumri',
 const STAT={new:'New',learning:'Learning',polishing:'Polishing',ready:'Ready'};
 const SW={S:['S','सा',0,0],r:['R','रे',1,0],R:['R','रे',0,0],g:['G','ग',1,0],G:['G','ग',0,0],m:['M','म',0,0],M:['M','म',0,1],P:['P','प',0,0],d:['D','ध',1,0],D:['D','ध',0,0],n:['N','नि',1,0],N:['N','नि',0,0]};
 const S={items:[],raags:{},sel:null,editing:null,canWrite:true,mode:'loading',script:ls('script')||'dev',theka:ls('theka')==='1',zoom:+(ls('zoom')||1),q:'',fr:'',fs:'',srt:ls('srt')||'revisit',raagEdit:false,loaded:false,tab:ls('tab')==='lyrics'?'lyrics':'notation',sound:ls('sound')==='click'?'click':'tabla',sa:+(ls('sa')??1),htaal:TAALS[ls('htaal')]?ls('htaal'):'teentaal',fill:ls('fill')==='off'?'off':'auto',tpStr:ls('tpstr')||'P',tpVol:+(ls('tpvol')??55),recMix:ls('recmix')==='1'};
-let db=null,toastT;S.classes={};S.settings={};S.page=null;S.calMonth=null;
+let db=null,toastT;S.classes={};S.settings={};S.page=null;S.calMonth=null;S.raagName=null;S.raagSlug=null;
 /* ---------- modes: Read (static), Practice (sound and moving cursor), Edit (full) ---------- */
 const MODES={editor:['read','practice','edit'],practice:['read','practice'],public:['read']};
 const MODE_LABEL={read:'Read',practice:'Practice',edit:'Edit'};
@@ -410,7 +419,7 @@ function filtered(){
 function renderList(){
   const raags=[...new Set(S.items.map(b=>b.raag).filter(Boolean))].sort();
   const fr=$('#fr');fr.innerHTML='<option value="">All raags</option>'+raags.map(r=>`<option${r===S.fr?' selected':''}>${esc(r)}</option>`).join('');
-  $('#homebtn').classList.toggle('cur',!S.sel&&!S.editing&&S.page!=='cal');$('#calbtn').classList.toggle('cur',!S.sel&&!S.editing&&S.page==='cal');
+  $('#homebtn').classList.toggle('cur',!S.sel&&!S.editing&&!S.page);$('#calbtn').classList.toggle('cur',!S.sel&&!S.editing&&S.page==='cal');
   $('#homebtn b').textContent=isEditorRole()?'Riyaz today':'Home';
   {const o=$('#srt option[value=revisit]');if(o)o.hidden=!isEditorRole();$('#srt').value=srtNow()}
   if(!S.loaded){return}
@@ -472,7 +481,7 @@ function detailHTML(b){
    <label class="wide">Notes<textarea class="in" name="notes" rows="3">${esc(r.notes)}</textarea></label></div>
    <div class="bar"><button class="btn pri sm" data-act="saveraag">Save raag</button><button class="btn sm" data-act="cancelraag">Cancel</button></div></div>`
   :`<div class="card"><h4>Raag ${esc(b.raag||'—')}${canEditUI()&&b.raag?'<button class="btn sm ghost" data-act="editraag">Edit</button>':''}</h4>${Object.values(r).some(Boolean)?`<dl class="rg">${r.thaat?`<dt>Thaat</dt><dd>${esc(r.thaat)}</dd>`:''}${r.jati?`<dt>Jati</dt><dd>${esc(r.jati)}</dd>`:''}${r.aaroh?`<dt>Aaroh</dt><dd>${lineHTML(r.aaroh)}</dd>`:''}${r.avroh?`<dt>Avroh</dt><dd>${lineHTML(r.avroh)}</dd>`:''}${r.pakad?`<dt>Pakad</dt><dd>${lineHTML(r.pakad)}</dd>`:''}${r.vadi||r.samvadi?`<dt>Vadi / samvadi</dt><dd>${esc(r.vadi||'—')} / ${esc(r.samvadi||'—')}</dd>`:''}${r.samay?`<dt>Samay</dt><dd>${esc(r.samay)}</dd>`:''}${raagPrahar(b.raag)!=null?`<dt>Prahar</dt><dd>${esc(praharText(raagPrahar(b.raag)))}</dd>`:''}</dl>${r.notes?`<p class="pre" style="margin-top:8px">${esc(r.notes)}</p>`:''}`:`<p class="empty-note">Aaroh, avroh and pakad for ${esc(b.raag||'this raag')} — shared by every bandish in it.</p>`}</div>`;
-  return `<article><div class="dhead"><div class="crumb">${esc([b.raag&&'Raag '+b.raag,T.name+' ('+T.n+')',b.laya,b.type].filter(Boolean).join(' · '))}</div><h1>${esc(b.title||'Untitled')}</h1>
+  return `<article><div class="dhead"><div class="crumb">${b.raag?`<a href="#r-${esc(slug(b.raag))}" data-raag="${esc(b.raag)}">Raag ${esc(b.raag)}</a> · `:''}${esc([T.name+' ('+T.n+')',b.laya,b.type].filter(Boolean).join(' · '))}</div><h1>${esc(b.title||'Untitled')}</h1>
   <div class="chips"><span class="tag">${esc(STAT[b.status]||'New')}</span>${isEditorRole()?`<span>Last sung ${ago(d)}</span>`:''}${b.composer?`<span>Composer: ${esc(b.composer)}</span>`:''}${b.learnedFrom?`<span>From ${esc(b.learnedFrom)}${b.lessonDate?', '+esc(fmtD(b.lessonDate)):''}</span>`:''}${link}${(b.tags||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div></div>
   <div class="tools">
    ${S.canWrite&&S.view!=='read'?`<button class="btn${done?' on':''}" data-act="practiced" aria-pressed="${done}">${done?'✓ Sung today':'Mark sung today'}</button><span class="sep"></span>`:''}
@@ -525,12 +534,12 @@ const preview=()=>{const pv=$('#pv');if(pv)pv.innerHTML=notationHTML($('#nt').va
 function render(){
   fixView();renderModes();$('#add').hidden=!canEditUI();$('#imp').hidden=!canEditUI();
   renderList();
-  const mainV=!!(S.sel||S.editing||S.page==='cal');document.body.classList.toggle('v-main',mainV);document.body.classList.toggle('v-list',!mainV);
+  const mainV=!!(S.sel||S.editing||S.page);document.body.classList.toggle('v-main',mainV);document.body.classList.toggle('v-list',!mainV);
   if(S.editing)return; // never clobber an open form
   const v=$('#view'),b=S.items.find(x=>x.id===S.sel);
   if(S.sel&&!b&&S.loaded){S.sel=null}
-  S.mode=b?'detail':S.page==='cal'?'cal':'home';
-  v.innerHTML=b?detailHTML(b):!S.loaded?'<p class="empty-note">Opening your bahi…</p>':S.page==='cal'?calHTML():homeHTML();
+  S.mode=b?'detail':S.page||'home';
+  v.innerHTML=b?detailHTML(b):!S.loaded?'<p class="empty-note">Opening your bahi…</p>':S.page==='cal'?calHTML():S.page==='raag'?raagHTML():homeHTML();
   if(b)loadRecs();
   if(P.on){if(P.id==='home'?S.mode!=='home':(!b||b.id!==P.id))stop();else P.cells=[...document.querySelectorAll(`.cell[data-s="${P.si}"]`)]}
 }
@@ -805,15 +814,16 @@ function findB(it){if(it.bid){const b=S.items.find(x=>x.id===it.bid);if(b)return
   const t=String(it.title||'').trim().toLowerCase();if(!t)return null;
   return S.items.find(x=>String(x.title||'').trim().toLowerCase()===t)||null}
 function itemHTML(it,date,i){
-  const b=findB(it),raag=it.raag||(b&&b.raag)||'';
-  let bp='';
-  if(it.title){
-    if(b)bp=`(<a href="#b-${esc(b.id)}" data-id="${esc(b.id)}">${esc(it.title)}</a>)`;
-    else if(canEditUI())bp=`(${esc(it.title)} <button class="addb" data-act="addfrom" data-raag="${esc(raag)}" data-title="${esc(it.title)}" data-date="${esc(date)}" title="Add this bandish to the notebook">+ add</button>)`;
-    else bp=`(${esc(it.title)})`;
-  }
-  return `<div class="ent"><span class="kd k-${esc(String(it.kind||'').toLowerCase())}">${esc(it.kind||'')}</span> <span class="er">${esc(raag)}</span> ${bp}${it.note?` <small class="en">${esc(it.note)}</small>`:''}${canEditUI()?` <button class="x" data-caldel="${esc(date)}|${i}" aria-label="Remove this entry">×</button>`:''}</div>`;
+  // shows only the raag name; it links to the bandish page if that bandish is in the notebook, else to the raag page
+  const b=findB(it),raag=it.raag||(b&&b.raag)||it.title||'';
+  const tip=[it.kind,it.title,it.note].filter(Boolean).join(' · ');
+  const link=b?`<a href="#b-${esc(b.id)}" data-id="${esc(b.id)}" title="${esc(tip)}">${esc(raag)}</a>`
+    :`<a href="#r-${esc(slug(raag))}" data-raag="${esc(raag)}" title="${esc(tip)}">${esc(raag)}</a>`;
+  const add=it.title&&!b&&canEditUI()?`<button class="addb" data-act="addfrom" data-raag="${esc(raag)}" data-title="${esc(it.title)}" data-date="${esc(date)}" title="Add the bandish “${esc(it.title)}” to the notebook" aria-label="Add bandish ${esc(it.title)}">+</button>`:'';
+  const del=canEditUI()?`<button class="x" data-caldel="${esc(date)}|${i}" aria-label="Remove ${esc(raag)} from this day">×</button>`:'';
+  return `<span class="ent">${link}${add}${del}</span>`;
 }
+function calEntsHTML(date){const its=calItems(date);return its.length?`<div class="ents">${its.map((it,i)=>itemHTML(it,date,i)).join('<span class="sepd" aria-hidden="true">·</span>')}</div>`:''}
 function calHTML(){
   if(!S.calMonth)S.calMonth=today().slice(0,7);
   const[y,m]=S.calMonth.split('-').map(Number),first=new Date(y,m-1,1),days=new Date(y,m,0).getDate(),lead=(first.getDay()+6)%7,td=today(),b=myBatch();
@@ -823,9 +833,10 @@ function calHTML(){
   for(let d=1;d<=days;d++){
     const date=`${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`,cl=classesOn(date),its=calItems(date),dt=pdate(date);
     const c='day'+(cl.length?' cls':'')+(its.length?' has':'')+(date===td?' today':'')+(!cl.length&&!its.length?' empty':'');
+    const zf=zoomFor(date),own=zoomScope(date)!=='all';
     cells+=`<div class="${c}"><div class="dn"><b>${d}</b><span class="wd">${dt.toLocaleDateString(undefined,{weekday:'short'})}</span>${date===td?'<span class="tdy">Today</span>':''}</div>
-      ${cl.map(x=>`<div class="ct">${b?'':'Batch '+x.batch+' · '}${esc(x.time)}${date>=td&&zoom()&&seeZoom()?` <a class="join" href="${esc(zoom().url)}" target="_blank" rel="noopener">Join</a>`:''}</div>`).join('')}
-      ${its.map((it,i)=>itemHTML(it,date,i)).join('')}
+      ${cl.map(x=>`<div class="ct">${b?'':'Batch '+x.batch+' · '}${esc(x.time)}${date>=td&&zf&&seeZoom()?` <a class="join" href="${esc(zf.url)}" target="_blank" rel="noopener"${own?' title="This class has its own link"':''}>Join${own?'*':''}</a>`:''}${canEditUI()?` <button class="zl" data-zoomday="${date}" title="Change the class link for this class, this weekday or all classes">Link${own?'*':''}</button>`:''}</div>`).join('')}
+      ${calEntsHTML(date)}
       ${canEditUI()?`<button class="addent" data-calday="${date}" aria-label="Add an entry for ${esc(fmtD(date))}">+ Entry</button>`:''}</div>`;
   }
   const mname=first.toLocaleDateString(undefined,{month:'long',year:'numeric'});
@@ -833,12 +844,17 @@ function calHTML(){
   <div class="calbar"><div class="calnav"><button class="btn sm" data-calmove="-1" aria-label="Previous month">‹</button><b>${esc(mname)}</b><button class="btn sm" data-calmove="1" aria-label="Next month">›</button><button class="btn sm ghost" data-calmove="0">Today</button></div>
   <label class="calb">Batch <select id="calbatch" class="mini">${opt}</select></label></div>
   ${zoomBar()}
-  <p class="empty-note">${canEditUI()?'Use + Entry on a day to note the raags and bandishes taught, sung or practiced. A bandish already in the notebook becomes a link; otherwise + add creates it.':isEditorRole()?'Switch to Edit mode to add entries.':'Raag (bandish) for each class. Bandishes in the notebook are links.'}</p>
+  <p class="empty-note">${canEditUI()?'Use + Entry to note the raags of a class. Tap a raag to open its bandish (or its raag page); + adds a bandish that isn’t in the notebook yet. Link changes the class link for one class, one weekday or all classes.':isEditorRole()?'Switch to Edit mode to add entries.':'Raags of each class. Tap one to open it.'}</p>
   <div class="cal">${cells}</div></div>`;
 }
-/* class link: kept in Firestore settings/zoom, readable only by signed-in people (see the Firestore rules) */
-const zoom=()=>{const z=S.settings.zoom||{};return /^https:\/\//i.test(z.url||'')?z:null};
+/* class link: kept in Firestore settings/zoom, readable only by signed-in people (see the Firestore rules).
+   settings/zoom = {url, mid, pass, byDay:{<weekday 0-6>:{url,mid,pass}}, byDate:{<YYYY-MM-DD>:{url,mid,pass}}} */
+const zoomOK=z=>z&&/^https:\/\//i.test(z.url||'')?z:null;
+const zoom=()=>zoomOK(S.settings.zoom||{});
 const seeZoom=()=>!S.fb||S.signedIn;
+const WDN=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+function zoomFor(date){const Z=S.settings.zoom||{},dow=pdate(date).getDay();return zoomOK((Z.byDate||{})[date])||zoomOK((Z.byDay||{})[dow])||zoomOK(Z)}
+function zoomScope(date){const Z=S.settings.zoom||{},dow=pdate(date).getDay();return zoomOK((Z.byDate||{})[date])?'date':zoomOK((Z.byDay||{})[dow])?'day':'all'}
 function slot(str){const m=String(str).match(/(\d+):(\d+)\s*[–-]\s*(\d+):(\d+)\s*(am|pm)/i);if(!m)return null;
   const h=x=>{x=+x%12;return m[5].toLowerCase()==='pm'?x+12:x};return{s:h(m[1])*60+ +m[2],e:h(m[3])*60+ +m[4]}}
 function classNow(){const n=new Date(),k=ymd(n),mins=n.getHours()*60+n.getMinutes();
@@ -846,28 +862,62 @@ function classNow(){const n=new Date(),k=ymd(n),mins=n.getHours()*60+n.getMinute
 function zoomBar(){
   const z=zoom();
   if(!seeZoom())return `<p class="zoom">Online class link: sign in to see it.</p>`;
-  return `<div class="zoom">${z?`<a class="btn sm pri" href="${esc(z.url)}" target="_blank" rel="noopener">Join class on Zoom</a><span>${z.mid?'Meeting ID '+esc(z.mid):''}${z.mid&&z.pass?' · ':''}${z.pass?'Passcode '+esc(z.pass):''}</span>`:'<span class="empty-note">No class link set yet.</span>'}${canEditUI()?`<button class="btn sm ghost" data-act="zoomset">${z?'Change link':'Set class link'}</button>`:''}</div>`;
+  return `<div class="zoom">${z?`<a class="btn sm pri" href="${esc(z.url)}" target="_blank" rel="noopener">Join class on Zoom</a><span>${z.mid?'Meeting ID '+esc(z.mid):''}${z.mid&&z.pass?' · ':''}${z.pass?'Passcode '+esc(z.pass):''}</span>`:'<span class="empty-note">No class link set yet.</span>'}${canEditUI()?`<button class="btn sm ghost" data-act="zoomset">${z?'Change usual link':'Set class link'}</button>`:''}</div>
+  ${z?'<p class="empty-note zn">Classes marked * have their own link.</p>':''}`;
 }
-function zoomDlg(){const z=S.settings.zoom||{};
-  dialog(`<h2>Class link</h2><p class="empty-note">Shown on every class day to people who are signed in. Not shown to visitors.</p>
-  <div class="form" id="zf"><label class="wide">Zoom link<input class="in" name="url" type="url" value="${esc(z.url)}" placeholder="https://…zoom.us/j/…"></label>
-  <label>Meeting ID<input class="in" name="mid" value="${esc(z.mid)}"></label><label>Passcode<input class="in" name="pass" value="${esc(z.pass)}"></label></div>
-  <div class="bar"><button class="btn pri" data-act="zoomsave">Save link</button><button class="btn" data-act="close">Cancel</button></div>`)}
-async function zoomSave(){const g=n=>{const el=$('#zf [name='+n+']');return el?el.value.trim():''};const url=g('url');
+function zoomDlg(date){
+  const Z=S.settings.zoom||{},cur=date?zoomFor(date)||{}:Z,dow=date?pdate(date).getDay():null,sc=date?zoomScope(date):'all';
+  const nice=date?pdate(date).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}):'';
+  const scopes=date?`<fieldset class="scope"><legend>Use this link for</legend>
+    <label><input type="radio" name="zscope" value="date" checked> This class only (${esc(nice)})</label>
+    <label><input type="radio" name="zscope" value="day"> Every ${WDN[dow]} class</label>
+    <label><input type="radio" name="zscope" value="all"> All classes (the usual link)</label></fieldset>`:'<input type="hidden" name="zscope" value="all">';
+  const clear=date&&sc!=='all'?`<button class="btn" data-act="zoomclear" data-date="${date}" data-scope="${sc}">${sc==='date'?'Use the usual link for this class':'Use the usual link on '+WDN[dow]+'s'}</button>`:'';
+  dialog(`<h2>Class link${date?' · '+esc(nice):''}</h2><p class="empty-note">Shown to people who are signed in. Not shown to visitors.${date&&sc!=='all'?(sc==='date'?' This class has its own link now.':' '+WDN[dow]+' classes have their own link now.'):''}</p>
+  <div class="form" id="zf"><label class="wide">Zoom link<input class="in" name="url" type="url" value="${esc(cur.url)}" placeholder="https://…zoom.us/j/…"></label>
+  <label>Meeting ID<input class="in" name="mid" value="${esc(cur.mid)}"></label><label>Passcode<input class="in" name="pass" value="${esc(cur.pass)}"></label></div>
+  ${scopes}
+  <div class="bar"><button class="btn pri" data-act="zoomsave" data-date="${date||''}">Save link</button>${clear}<button class="btn" data-act="close">Cancel</button></div>`)}
+async function zoomWrite(data){S.settings={...S.settings,zoom:data};render();
+  if(db)await queue('s/zoom',()=>db.doc('settings/zoom').set(data));else{const d=local.get();d.s=d.s||{};d.s.zoom=data;local.put(d);local.load();render()}}
+async function zoomSave(date){
+  const g=n=>{const el=$('#zf [name='+n+']');return el?el.value.trim():''};const url=g('url');
   if(url&&!/^https:\/\//i.test(url)){toast('The link should start with https://');return}
-  const data={url,mid:g('mid'),pass:g('pass'),updated:Date.now()};closeDlg();S.settings={...S.settings,zoom:data};render();
-  if(db)await queue('s/zoom',()=>db.doc('settings/zoom').set(data));else{const d=local.get();d.s=d.s||{};d.s.zoom=data;local.put(d);local.load();render()}
-  toast('Class link saved')}
+  const r=document.querySelector('input[name=zscope]:checked')||document.querySelector('input[name=zscope]');const scope=r?r.value:'all';
+  const entry={url,mid:g('mid'),pass:g('pass')},Z=JSON.parse(JSON.stringify(S.settings.zoom||{}));
+  if(scope==='date'&&date){Z.byDate=Z.byDate||{};Z.byDate[date]=entry}
+  else if(scope==='day'&&date){Z.byDay=Z.byDay||{};Z.byDay[String(pdate(date).getDay())]=entry}
+  else Object.assign(Z,entry);
+  Z.updated=Date.now();closeDlg();await zoomWrite(Z);
+  toast(scope==='date'?'Link saved for this class':scope==='day'?'Link saved for every '+WDN[pdate(date).getDay()]:'Usual class link saved')}
+async function zoomClear(date,scope){const Z=JSON.parse(JSON.stringify(S.settings.zoom||{}));
+  if(scope==='date'&&Z.byDate)delete Z.byDate[date];if(scope==='day'&&Z.byDay)delete Z.byDay[String(pdate(date).getDay())];
+  Z.updated=Date.now();closeDlg();await zoomWrite(Z);toast('Back to the usual link')}
 function classSnippet(){
   const td=today(),dates=Object.keys(S.classes).filter(k=>/^\d{4}-\d\d-\d\d$/.test(k)&&calItems(k).length).sort();
   const last=dates.filter(d=>d<=td).pop();let next=null;
   if(myBatch()){const nm=new Date().getHours()*60+new Date().getMinutes();for(let i=0;i<14&&!next;i++){const d=new Date();d.setDate(d.getDate()+i);const k=ymd(d),cl=classesOn(k).filter(x=>{const t=slot(x.time);return i>0||!t||t.e>nm});if(cl.length)next={k,t:cl[0].time}}}
-  const live=classNow(),z=zoom()&&seeZoom()?zoom():null;
+  const live=classNow(),zl=seeZoom()?zoomFor(td):null,zn=next&&seeZoom()?zoomFor(next.k):null;
   if(!last&&!next&&!live)return '';
   return `<div class="card csn"><h4>Classes<button class="btn sm ghost" data-act="cal">Open calendar</button></h4>
-   ${live&&z?`<p><a class="btn pri" href="${esc(z.url)}" target="_blank" rel="noopener">Class is on now, join on Zoom</a></p>`:''}
-   ${next?`<p><b>Next class:</b> ${esc(pdate(next.k).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}))}, ${esc(next.t)}${z?` · <a href="${esc(z.url)}" target="_blank" rel="noopener">Zoom link</a>`:''}</p>`:''}
-   ${last?`<p><b>Last class, ${esc(pdate(last).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}))}:</b></p>${calItems(last).map((it,i)=>itemHTML(it,last,i)).join('')}`:''}</div>`;
+   ${live&&zl?`<p><a class="btn pri" href="${esc(zl.url)}" target="_blank" rel="noopener">Class is on now, join on Zoom</a></p>`:''}
+   ${next?`<p><b>Next class:</b> ${esc(pdate(next.k).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}))}, ${esc(next.t)}${zn?` · <a href="${esc(zn.url)}" target="_blank" rel="noopener">Zoom link</a>`:''}</p>`:''}
+   ${last?`<p><b>Last class, ${esc(pdate(last).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}))}:</b></p>${calEntsHTML(last)}`:''}</div>`;
+}
+/* raag page: raag notes, its bandishes, and the classes where it came up */
+function raagNames(){return[...S.items.map(b=>b.raag),...Object.values(S.raags).map(r=>r&&r.name),...Object.values(S.classes).flatMap(c=>c&&Array.isArray(c.items)?c.items.map(i=>i.raag):[])].filter(Boolean)}
+function goRaag(name){stop();recStop();S.sel=null;S.editing=null;S.page='raag';S.raagName=name;S.raagSlug=slug(name);try{history.replaceState(null,'','#r-'+slug(name))}catch(e){}render();window.scrollTo(0,0)}
+function raagHTML(){
+  const name=S.raagName||raagNames().find(n=>slug(n)===S.raagSlug)||'';
+  if(!name)return `<div class="raagv"><h1>Raag</h1><p class="empty-note">This raag isn’t in the notebook yet.</p></div>`;
+  const r=S.raags[slug(name)]||{},bs=S.items.filter(b=>rnorm(b.raag)===rnorm(name)),pr=raagPrahar(name);
+  const hist=Object.keys(S.classes).filter(k=>/^\d{4}-\d\d-\d\d$/.test(k)).sort().reverse().map(k=>({k,its:calItems(k).filter(i=>{const b=findB(i);return rnorm(i.raag||(b&&b.raag)||'')===rnorm(name)})})).filter(x=>x.its.length);
+  const notes=r.thaat||r.jati||r.aaroh||r.avroh||r.pakad||r.vadi||r.samvadi||r.samay||r.notes||pr!=null;
+  return `<div class="raagv"><div class="crumb">Raag</div><h1>${esc(name)}</h1>
+  ${notes?`<div class="card"><dl class="rg">${r.thaat?`<dt>Thaat</dt><dd>${esc(r.thaat)}</dd>`:''}${r.jati?`<dt>Jati</dt><dd>${esc(r.jati)}</dd>`:''}${r.aaroh?`<dt>Aaroh</dt><dd>${lineHTML(r.aaroh)}</dd>`:''}${r.avroh?`<dt>Avroh</dt><dd>${lineHTML(r.avroh)}</dd>`:''}${r.pakad?`<dt>Pakad</dt><dd>${lineHTML(r.pakad)}</dd>`:''}${r.vadi||r.samvadi?`<dt>Vadi / samvadi</dt><dd>${esc(r.vadi||'—')} / ${esc(r.samvadi||'—')}</dd>`:''}${r.samay?`<dt>Samay</dt><dd>${esc(r.samay)}</dd>`:''}${pr!=null?`<dt>Prahar</dt><dd>${esc(praharText(pr))}</dd>`:''}</dl>${r.notes?`<p class="pre" style="margin-top:8px">${esc(r.notes)}</p>`:''}</div>`:'<p class="empty-note">No raag notes yet. They can be added from any bandish in this raag.</p>'}
+  <h2 style="margin-top:22px">Bandishes</h2>
+  ${bs.length?`<div class="rev">${bs.map(b=>`<button class="rv" data-id="${esc(b.id)}"><span class="crumb">${esc([tx(b).name,b.laya].filter(Boolean).join(' · '))}</span><b>${esc(b.title||'Untitled')}</b><small>${esc(b.type||'')}</small></button>`).join('')}</div>`:`<p class="empty-note">No bandish in this raag yet.${canEditUI()?` <button class="btn sm" data-act="addfrom" data-raag="${esc(name)}" data-title="" data-date="">+ Add one</button>`:''}</p>`}
+  ${hist.length?`<h2 style="margin-top:22px">In class</h2><ul class="hist">${hist.map(x=>`<li><b>${esc(fmtD(x.k))}</b>${x.its.map(i=>[i.kind,i.title].filter(Boolean).join(': ')).filter(Boolean).length?' · '+esc(x.its.map(i=>[i.kind,i.title].filter(Boolean).join(': ')).filter(Boolean).join('; ')):''}</li>`).join('')}</ul>`:''}</div>`;
 }
 function entryDlg(date){
   const raags=[...new Set([...S.items.map(b=>b.raag).filter(Boolean),...Object.values(RAAG_TIME).join(', ').split(', ')])].sort();
@@ -910,7 +960,8 @@ async function act(a,el){
   if(a==='print'&&b){printBandish(b);return}
   if(a==='cal'){goCal();return}
   if(a==='zoomset'){if(canEditUI())zoomDlg();return}
-  if(a==='zoomsave'){if(canEditUI())zoomSave();return}
+  if(a==='zoomsave'){if(canEditUI())zoomSave(el.dataset.date||'');return}
+  if(a==='zoomclear'){if(canEditUI())zoomClear(el.dataset.date,el.dataset.scope);return}
   if(a==='addfrom'){if(!canEditUI())return;S.page=null;openEdit({_new:true,taal:'teentaal',laya:'Madhya',status:'learning',learnedFrom:'Harshad Kamble (Swargyan)',lessonDate:el.dataset.date||today(),raag:el.dataset.raag||'',title:el.dataset.title||'',tags:[],log:[]});return}
   if(a==='signin'){AUTH&&AUTH.signIn();return}
   if(a==='add'){openEdit({_new:true,taal:'teentaal',laya:'Madhya',status:'learning',learnedFrom:'Harshad Kamble (Swargyan)',lessonDate:today(),tags:[],log:[]});return}
@@ -954,9 +1005,11 @@ function importDlg(){
 
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-act],[data-id],[data-play],[data-bpm],[data-z],[data-tab],[data-recdel],[data-mode],[data-calmove],[data-calday],[data-caldel],[data-calsave]');if(!t)return;
+  const t=e.target.closest('[data-act],[data-id],[data-play],[data-bpm],[data-z],[data-tab],[data-recdel],[data-mode],[data-calmove],[data-calday],[data-caldel],[data-calsave],[data-raag],[data-zoomday]');if(!t)return;
   if(t.dataset.mode)return setView(t.dataset.mode);
   if(t.dataset.calmove!=null){const v=+t.dataset.calmove;if(!v)S.calMonth=today().slice(0,7);else{const[y,m]=(S.calMonth||today().slice(0,7)).split('-').map(Number),d=new Date(y,m-1+v,1);S.calMonth=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}render();return}
+  if(t.dataset.raag!=null&&!t.dataset.act){e.preventDefault();return goRaag(t.dataset.raag)}
+  if(t.dataset.zoomday){if(canEditUI())zoomDlg(t.dataset.zoomday);return}
   if(t.dataset.calday){if(canEditUI())entryDlg(t.dataset.calday);return}
   if(t.dataset.caldel){if(canEditUI())calDel(t.dataset.caldel);return}
   if(t.dataset.calsave){if(canEditUI())calSave(t.dataset.calsave);return}
@@ -999,8 +1052,8 @@ document.addEventListener('keydown',e=>{
   if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||''))return;
   if(!S.editing&&(S.mode==='detail'||S.mode==='home')){if(e.key===' '&&S.view!=='read'){e.preventDefault();toggle()}else if(e.key==='f')act('focus')}
 });
-window.addEventListener('hashchange',()=>{if(S.editing)return;if(location.hash==='#calendar'){if(S.page!=='cal'){S.sel=null;S.page='cal';render()}return}const m=location.hash.match(/^#b-([A-Za-z0-9_-]+)$/);const id=m?m[1]:null;if(id!==S.sel||S.page){S.page=null;S.sel=id;render()}});
-{const m=location.hash.match(/^#b-([A-Za-z0-9_-]+)$/);if(m)S.sel=m[1];if(location.hash==='#calendar')S.page='cal'}
+window.addEventListener('hashchange',()=>{if(S.editing)return;{const r=location.hash.match(/^#r-([A-Za-z0-9_-]+)$/);if(r){if(S.page!=='raag'||S.raagSlug!==r[1]){S.sel=null;S.page='raag';S.raagSlug=r[1];S.raagName=null;render()}return}}if(location.hash==='#calendar'){if(S.page!=='cal'){S.sel=null;S.page='cal';render()}return}const m=location.hash.match(/^#b-([A-Za-z0-9_-]+)$/);const id=m?m[1]:null;if(id!==S.sel||S.page){S.page=null;S.sel=id;render()}});
+{const m=location.hash.match(/^#b-([A-Za-z0-9_-]+)$/);if(m)S.sel=m[1];if(location.hash==='#calendar')S.page='cal';{const r=location.hash.match(/^#r-([A-Za-z0-9_-]+)$/);if(r){S.page='raag';S.raagSlug=r[1]}}}
 render();
 
 /* ---------- boot ---------- */
