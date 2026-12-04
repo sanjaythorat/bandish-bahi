@@ -180,6 +180,23 @@ body.v-main .side{display:none}body.v-list .main{display:none}.back{display:inli
 .mb{min-height:36px;padding:0 14px;border:0;border-radius:18px;background:transparent;color:#fff;font-weight:600;font-size:14px;cursor:pointer}
 .mb:hover{background:rgba(255,255,255,.12)}.mb.on{background:#fff;color:var(--kum)}
 @media(max-width:600px){.modes{order:2}.mb{padding:0 11px}}
+.calbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 8px}
+.calnav{display:flex;align-items:center;gap:8px}.calnav b{font:400 22px/1.2 var(--fd);min-width:9em;text-align:center}
+.calb{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:10px}
+.wdh{font-size:12px;color:var(--mute);font-weight:600;padding:4px 6px}
+.day{min-height:96px;background:var(--panel);border-radius:10px;padding:6px 7px;font-size:13px;line-height:1.35;display:flex;flex-direction:column;gap:3px}
+.day.pad{background:transparent}.day.cls{background:var(--bg);box-shadow:inset 0 0 0 1.5px var(--gold)}
+.day.today{box-shadow:inset 0 0 0 2px var(--red)}
+.dn{display:flex;align-items:baseline;gap:6px}.dn b{font-size:15px}.dn .wd{display:none;color:var(--mute)}.tdy{font-size:11px;color:var(--red);font-weight:700;margin-left:auto}
+.ct{font-size:11px;font-weight:600;color:var(--gold)}
+.ent{overflow-wrap:anywhere}.ent a{color:var(--red);font-weight:600}.er{font-weight:600}.en{color:var(--mute)}
+.kd{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.02em;border-radius:5px;padding:0 4px;background:var(--goldbg);color:var(--ink)}
+.kd.k-sung{background:var(--sel)}.kd.k-practiced{background:var(--line)}
+.addb,.addent,.x{border:0;background:transparent;color:var(--red);font:600 12px var(--fb);cursor:pointer;padding:2px 4px;border-radius:6px}
+.addent{margin-top:auto;align-self:flex-start;min-height:30px}.addb:hover,.addent:hover,.x:hover{background:var(--sel)}.x{color:var(--mute);font-size:15px;line-height:1}
+.csn p{margin:2px 0}.csn h4 .btn{margin-left:auto}.csn .ent{font-size:15px;margin:2px 0}
+@media(max-width:700px){.cal{grid-template-columns:minmax(0,1fr)}.wdh,.day.pad,.day.empty{display:none}.day{min-height:0;padding:10px 12px}.dn .wd{display:inline}.ent{font-size:15px}.ct{font-size:12px}}
 @media(prefers-reduced-motion:reduce){.cell,.toast{transition:none}}
 </style></head><body class="v-list">
 <header class="top">
@@ -198,6 +215,7 @@ body.v-main .side{display:none}body.v-list .main{display:none}.back{display:inli
     </div>
     <select id="fs" aria-label="Filter by status"><option value="">Any status</option><option value="new">New</option><option value="learning">Learning</option><option value="polishing">Polishing</option><option value="ready">Ready</option></select>
     <button class="it" id="homebtn" style="min-height:44px"><span class="dot" style="background:var(--red)"></span><span><b>Riyaz today</b></span><em></em></button>
+    <button class="it" id="calbtn" style="min-height:44px"><span class="dot" style="background:var(--gold)"></span><span><b>Class calendar</b></span><em></em></button>
     <nav class="list" id="list"><p class="empty-note">Opening your bahi…</p></nav>
     <div class="sidefoot"><button class="btn sm" id="exp">Back up</button><button class="btn sm" id="imp">Restore</button></div>
   </aside>
@@ -243,7 +261,7 @@ const TYPES=['Bada khayal','Chhota khayal','Tarana','Dhrupad','Dhamar','Thumri',
 const STAT={new:'New',learning:'Learning',polishing:'Polishing',ready:'Ready'};
 const SW={S:['S','सा',0,0],r:['R','रे',1,0],R:['R','रे',0,0],g:['G','ग',1,0],G:['G','ग',0,0],m:['M','म',0,0],M:['M','म',0,1],P:['P','प',0,0],d:['D','ध',1,0],D:['D','ध',0,0],n:['N','नि',1,0],N:['N','नि',0,0]};
 const S={items:[],raags:{},sel:null,editing:null,canWrite:true,mode:'loading',script:ls('script')||'dev',theka:ls('theka')==='1',zoom:+(ls('zoom')||1),q:'',fr:'',fs:'',srt:ls('srt')||'revisit',raagEdit:false,loaded:false,tab:ls('tab')==='lyrics'?'lyrics':'notation',sound:ls('sound')==='click'?'click':'tabla',sa:+(ls('sa')??1),htaal:TAALS[ls('htaal')]?ls('htaal'):'teentaal',fill:ls('fill')==='off'?'off':'auto',tpStr:ls('tpstr')||'P',tpVol:+(ls('tpvol')??55),recMix:ls('recmix')==='1'};
-let db=null,toastT;
+let db=null,toastT;S.classes={};S.page=null;S.calMonth=null;
 /* ---------- modes: Read (static), Practice (sound and moving cursor), Edit (full) ---------- */
 const MODES={editor:['read','practice','edit'],practice:['read','practice'],public:['read']};
 const MODE_LABEL={read:'Read',practice:'Practice',edit:'Edit'};
@@ -358,8 +376,8 @@ const HELP=`<details class="help"><summary>How to type notation</summary>
 /* ---------- storage ---------- */
 const wq={};
 const queue=(k,fn)=>{wq[k]=(wq[k]||Promise.resolve()).then(fn).catch(e=>{if(e&&(e.code==='invalid_argument'||e.code==='permission-denied')){S.canWrite=false;$('#ro').hidden=false;toast('This notebook is view-only for you.')}else if(e&&e.code==='quota_exceeded')toast('Storage is full — remove a few entries.');else toast('Could not save — try again.');render()});return wq[k]};
-const local={get(){try{return JSON.parse(localStorage.getItem('bb-data'))||{b:{},r:{}}}catch(e){return{b:{},r:{}}}},put(d){try{localStorage.setItem('bb-data',JSON.stringify(d))}catch(e){toast('This browser would not save.')}},
-  load(){const d=this.get();S.items=Object.entries(d.b).map(([id,v])=>({id,...v}));S.raags=d.r||{}}};
+const local={get(){try{return JSON.parse(localStorage.getItem('bb-data'))||{b:{},r:{},c:{}}}catch(e){return{b:{},r:{},c:{}}}},put(d){try{localStorage.setItem('bb-data',JSON.stringify(d))}catch(e){toast('This browser would not save.')}},
+  load(){const d=this.get();S.items=Object.entries(d.b).map(([id,v])=>({id,...v}));S.raags=d.r||{};S.classes=d.c||{}}};
 function saveB(id,data){
   if(db)return queue('b/'+id,()=>db.doc('bandishes/'+id).set(data));
   const d=local.get();d.b[id]=data;local.put(d);local.load();render();return Promise.resolve();
@@ -376,27 +394,30 @@ const newId=()=>db?db.collection('bandishes').doc().id:rid();
 const clean=b=>{const o={...b};delete o.id;o.log=[...(b.log||[])];o.tags=[...(b.tags||[])];return o};
 
 /* ---------- list ---------- */
+const srtNow=()=>S.srt==='revisit'&&!isEditorRole()?'raag':S.srt;
 function filtered(){
   const q=S.q.trim().toLowerCase();
   let a=S.items.filter(b=>(!S.fr||b.raag===S.fr)&&(!S.fs||b.status===S.fs)&&(!q||[b.title,b.raag,b.lyrics,b.composer,b.type,(b.tags||[]).join(' '),b.notation].join(' ').toLowerCase().includes(q)));
   const by=f=>(x,y)=>String(f(x)).localeCompare(String(f(y)));
-  if(S.srt==='raag')a.sort((x,y)=>by(b=>b.raag||'~')(x,y)||by(b=>b.title)(x,y));
-  else if(S.srt==='taal')a.sort((x,y)=>by(b=>tx(b).name)(x,y)||by(b=>b.title)(x,y));
-  else if(S.srt==='recent')a.sort((x,y)=>(y.created||0)-(x.created||0));
-  else a.sort((x,y)=>(since(y)??1e5)-(since(x)??1e5)||by(b=>b.title)(x,y));
+  {const srt=srtNow();if(srt==='raag')a.sort((x,y)=>by(b=>b.raag||'~')(x,y)||by(b=>b.title)(x,y));
+  else if(srt==='taal')a.sort((x,y)=>by(b=>tx(b).name)(x,y)||by(b=>b.title)(x,y));
+  else if(srt==='recent')a.sort((x,y)=>(y.created||0)-(x.created||0));
+  else a.sort((x,y)=>(since(y)??1e5)-(since(x)??1e5)||by(b=>b.title)(x,y));}
   return a;
 }
 function renderList(){
   const raags=[...new Set(S.items.map(b=>b.raag).filter(Boolean))].sort();
   const fr=$('#fr');fr.innerHTML='<option value="">All raags</option>'+raags.map(r=>`<option${r===S.fr?' selected':''}>${esc(r)}</option>`).join('');
-  $('#homebtn').classList.toggle('cur',!S.sel&&!S.editing);
+  $('#homebtn').classList.toggle('cur',!S.sel&&!S.editing&&S.page!=='cal');$('#calbtn').classList.toggle('cur',!S.sel&&!S.editing&&S.page==='cal');
+  $('#homebtn b').textContent=isEditorRole()?'Riyaz today':'Home';
+  {const o=$('#srt option[value=revisit]');if(o)o.hidden=!isEditorRole();$('#srt').value=srtNow()}
   if(!S.loaded){return}
   const a=filtered();let h='',grp=null;
   for(const b of a){
-    const g=S.srt==='raag'?(b.raag||'No raag'):S.srt==='taal'?tx(b).name:null;
+    const g=srtNow()==='raag'?(b.raag||'No raag'):srtNow()==='taal'?tx(b).name:null;
     if(g!==null&&g!==grp){grp=g;h+=`<div class="gh">${esc(g)}</div>`}
     const d=since(b);
-    h+=`<button class="it${S.sel===b.id?' cur':''}" data-id="${esc(b.id)}"><span class="dot ${esc(b.status||'new')}" title="${esc(STAT[b.status]||'New')}"></span><span><b>${esc(b.title||'Untitled')}</b><small>${esc([b.raag,tx(b).name].filter(Boolean).join(' · '))}</small></span><em>${d==null?'—':d===0?'today':d+'d'}</em></button>`;
+    h+=`<button class="it${S.sel===b.id?' cur':''}" data-id="${esc(b.id)}"><span class="dot ${esc(b.status||'new')}" title="${esc(STAT[b.status]||'New')}"></span><span><b>${esc(b.title||'Untitled')}</b><small>${esc([b.raag,tx(b).name].filter(Boolean).join(' · '))}</small></span><em>${!isEditorRole()?'':d==null?'—':d===0?'today':d+'d'}</em></button>`;
   }
   $('#list').innerHTML=h||`<p class="empty-note">${S.items.length?'Nothing matches.':'Your bahi is empty.'}</p>`;
 }
@@ -406,6 +427,7 @@ function homeHTML(){
   if(S.fb&&S.needSignIn)return `<div class="home"><h1>Sign in to open your bahi</h1><p>Your bandishes are kept in your Firebase database. Sign in with the Google account the notebook's owner added, and they'll appear on every device you use.</p><div class="bar"><button class="btn pri" data-act="signin">Sign in with Google</button></div><div style="margin-top:26px">${S.view!=='read'?tablaCard():''}</div></div>`;
   const it=S.items;
   if(S.loaded&&!it.length)return `<div class="home"><h1>Your bandish notebook</h1><p>Add each bandish as Harshad ji teaches it: raag, taal, the bols and the swaras. It is laid out in taal avartans, ready to open mid-riyaz.</p>${canEditUI()?'<div class="bar"><button class="btn pri" data-act="add">+ Add your first bandish</button></div>':''}<div style="margin-top:22px">${HELP.replace('<details','<details open')}</div></div>`;
+  if(!isEditorRole())return publicHome(it);
   const rev=[...it].filter(b=>b.status!=='new').sort((x,y)=>(since(y)??1e5)-(since(x)??1e5)).slice(0,4);
   const days=new Map();it.forEach(b=>(b.log||[]).forEach(d=>days.set(d,(days.get(d)||0)+1)));
   const t=dnum(today());let heat='',wk=0;
@@ -414,10 +436,21 @@ function homeHTML(){
   return `<div class="home"><div class="crumb">${new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'})}</div><h1>Riyaz today</h1>
   <p class="empty-note">The ones you have not sung for the longest. Open one, play the taal, and tick it off.</p>
   <div class="rev">${rev.map(b=>`<button class="rv" data-id="${esc(b.id)}"><span class="crumb">${esc(b.raag||'—')} · ${esc(tx(b).name)}</span><b>${esc(b.title||'Untitled')}</b><small>Last sung ${ago(since(b))}</small></button>`).join('')||'<p class="empty-note">Mark a bandish as Learning to see it here.</p>'}</div>
+  ${classSnippet()}
   ${hourHTML()}
   <div class="stats"><div><b>${it.length}</b>bandishes</div><div><b>${rc}</b>raags</div><div><b>${wk}</b>days of riyaz this week</div></div>
   ${S.view!=='read'?tablaCard():''}
   <div class="cards"><div class="card"><h4>Riyaz days · last 12 weeks</h4><div class="heat">${heat}</div><small class="empty-note">Darker = more bandishes sung that day.</small></div><div class="card">${HELP.replace('<details','<details open')}</div></div></div>`;
+}
+function publicHome(it){
+  const rc=new Set(it.map(b=>b.raag).filter(Boolean)).size;
+  return `<div class="home"><div class="crumb">${new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'})}</div><h1>Bandish library</h1>
+  <p class="empty-note">Bandishes with their notation, lyrics and raag notes. Choose one from the list${S.view==='read'?'':', or practise with the tabla and tanpura below'}.</p>
+  <div class="stats"><div><b>${it.length}</b>bandishes</div><div><b>${rc}</b>raags</div></div>
+  ${classSnippet()}
+  ${hourHTML()}
+  ${S.view!=='read'?tablaCard():''}
+  <div class="cards"><div class="card">${HELP.replace('<details','<details open').replace('How to type notation','How to read the notation')}</div></div></div>`;
 }
 function tablaCard(){
   const T=TAALS[S.htaal],bpm=+(ls('bpm-home-'+S.htaal)||(S.htaal==='ektaal'?60:100));
@@ -438,7 +471,7 @@ function detailHTML(b){
    <div class="bar"><button class="btn pri sm" data-act="saveraag">Save raag</button><button class="btn sm" data-act="cancelraag">Cancel</button></div></div>`
   :`<div class="card"><h4>Raag ${esc(b.raag||'—')}${canEditUI()&&b.raag?'<button class="btn sm ghost" data-act="editraag">Edit</button>':''}</h4>${Object.values(r).some(Boolean)?`<dl class="rg">${r.thaat?`<dt>Thaat</dt><dd>${esc(r.thaat)}</dd>`:''}${r.jati?`<dt>Jati</dt><dd>${esc(r.jati)}</dd>`:''}${r.aaroh?`<dt>Aaroh</dt><dd>${lineHTML(r.aaroh)}</dd>`:''}${r.avroh?`<dt>Avroh</dt><dd>${lineHTML(r.avroh)}</dd>`:''}${r.pakad?`<dt>Pakad</dt><dd>${lineHTML(r.pakad)}</dd>`:''}${r.vadi||r.samvadi?`<dt>Vadi / samvadi</dt><dd>${esc(r.vadi||'—')} / ${esc(r.samvadi||'—')}</dd>`:''}${r.samay?`<dt>Samay</dt><dd>${esc(r.samay)}</dd>`:''}${raagPrahar(b.raag)!=null?`<dt>Prahar</dt><dd>${esc(praharText(raagPrahar(b.raag)))}</dd>`:''}</dl>${r.notes?`<p class="pre" style="margin-top:8px">${esc(r.notes)}</p>`:''}`:`<p class="empty-note">Aaroh, avroh and pakad for ${esc(b.raag||'this raag')} — shared by every bandish in it.</p>`}</div>`;
   return `<article><div class="dhead"><div class="crumb">${esc([b.raag&&'Raag '+b.raag,T.name+' ('+T.n+')',b.laya,b.type].filter(Boolean).join(' · '))}</div><h1>${esc(b.title||'Untitled')}</h1>
-  <div class="chips"><span class="tag">${esc(STAT[b.status]||'New')}</span><span>Last sung ${ago(d)}</span>${b.composer?`<span>Composer: ${esc(b.composer)}</span>`:''}${b.learnedFrom?`<span>From ${esc(b.learnedFrom)}${b.lessonDate?', '+esc(fmtD(b.lessonDate)):''}</span>`:''}${link}${(b.tags||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div></div>
+  <div class="chips"><span class="tag">${esc(STAT[b.status]||'New')}</span>${isEditorRole()?`<span>Last sung ${ago(d)}</span>`:''}${b.composer?`<span>Composer: ${esc(b.composer)}</span>`:''}${b.learnedFrom?`<span>From ${esc(b.learnedFrom)}${b.lessonDate?', '+esc(fmtD(b.lessonDate)):''}</span>`:''}${link}${(b.tags||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div></div>
   <div class="tools">
    ${S.canWrite&&S.view!=='read'?`<button class="btn${done?' on':''}" data-act="practiced" aria-pressed="${done}">${done?'✓ Sung today':'Mark sung today'}</button><span class="sep"></span>`:''}
    ${S.view!=='read'?playerHTML(T,bpm)+'<span class="sep"></span>':''}
@@ -455,7 +488,7 @@ function detailHTML(b){
    ${b.notes?`<div class="card"><h4>Guru's instructions</h4><p class="pre">${esc(b.notes)}</p></div>`:''}
    ${raagCard}
    ${S.view!=='read'?recCard():''}
-   <div class="card"><h4>Riyaz log</h4><div>${(b.log||[]).length} sessions · last ${ago(d)}</div><div class="log">${[...(b.log||[])].sort().reverse().slice(0,24).map(x=>`<span>${esc(fmtD(x))}</span>`).join('')}</div></div></div></article>`;
+   ${!isEditorRole()?'':`<div class="card"><h4>Riyaz log</h4><div>${(b.log||[]).length} sessions · last ${ago(d)}</div><div class="log">${[...(b.log||[])].sort().reverse().slice(0,24).map(x=>`<span>${esc(fmtD(x))}</span>`).join('')}</div></div>`}</div></article>`;
 }
 function editHTML(b){
   const o=(arr,v)=>arr.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('');
@@ -490,17 +523,17 @@ const preview=()=>{const pv=$('#pv');if(pv)pv.innerHTML=notationHTML($('#nt').va
 function render(){
   fixView();renderModes();$('#add').hidden=!canEditUI();$('#imp').hidden=!canEditUI();
   renderList();
-  document.body.classList.toggle('v-main',!!(S.sel||S.editing));document.body.classList.toggle('v-list',!(S.sel||S.editing));
+  const mainV=!!(S.sel||S.editing||S.page==='cal');document.body.classList.toggle('v-main',mainV);document.body.classList.toggle('v-list',!mainV);
   if(S.editing)return; // never clobber an open form
   const v=$('#view'),b=S.items.find(x=>x.id===S.sel);
   if(S.sel&&!b&&S.loaded){S.sel=null}
-  S.mode=b?'detail':'home';
-  v.innerHTML=b?detailHTML(b):(S.loaded?homeHTML():'<p class="empty-note">Opening your bahi…</p>');
+  S.mode=b?'detail':S.page==='cal'?'cal':'home';
+  v.innerHTML=b?detailHTML(b):!S.loaded?'<p class="empty-note">Opening your bahi…</p>':S.page==='cal'?calHTML():homeHTML();
   if(b)loadRecs();
   if(P.on){if(P.id==='home'?S.mode!=='home':(!b||b.id!==P.id))stop();else P.cells=[...document.querySelectorAll(`.cell[data-s="${P.si}"]`)]}
 }
 function openEdit(b){stop();S.editing=b;S.sel=b._new?S.sel:b.id;renderList();document.body.classList.add('v-main');document.body.classList.remove('v-list','focus');$('#view').innerHTML=editHTML(b);preview();let t;$('#nt').addEventListener('input',()=>{clearTimeout(t);t=setTimeout(preview,180)});$('#ef [name=taal]').addEventListener('change',preview);window.scrollTo(0,0)}
-function go(id){stop();recStop();S.sel=id;S.editing=null;S.raagEdit=false;try{history.replaceState(null,'',id?'#b-'+id:'#home')}catch(e){}render();window.scrollTo(0,0)}
+function go(id){stop();recStop();S.page=null;S.sel=id;S.editing=null;S.raagEdit=false;try{history.replaceState(null,'',id?'#b-'+id:'#home')}catch(e){}render();window.scrollTo(0,0)}
 
 /* ---------- taal player ---------- */
 const P={on:false,ac:null,si:0,k:0,next:0,q:[],cells:[],total:16,iv:0,raf:0,id:null,n:16,T:null};
@@ -751,10 +784,105 @@ function aiBox(){
   <div id="aidoubt" class="aidoubt" hidden></div></div>`;
 }
 
+/* ---------- class calendar (Swargyan batch schedule) ---------- */
+// Days use JavaScript numbering: 0 = Sunday, 1 = Monday … 6 = Saturday. Times are IST.
+const BATCHES={
+  A:{label:'Mon & Wed, 3:30–4:30 pm',days:{1:'3:30–4:30 pm',3:'3:30–4:30 pm'}},
+  B:{label:'Tue & Thu, 3:30–4:30 pm',days:{2:'3:30–4:30 pm',4:'3:30–4:30 pm'}},
+  C:{label:'Mon & Wed, 7:30–8:30 pm',days:{1:'7:30–8:30 pm',3:'7:30–8:30 pm'}},
+  D:{label:'Fri 7:30–8:30 pm, Sun 9–10 am',days:{5:'7:30–8:30 pm',0:'9:00–10:00 am'}}};
+const KINDS=['Taught','Sung','Practiced'];
+const isEditorRole=()=>role()==='editor';
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const pdate=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const myBatch=()=>{const c=S.classes.config&&S.classes.config.batch;const l=ls('batch');return BATCHES[l]?l:BATCHES[c]?c:''};
+function classesOn(date){const dow=pdate(date).getDay(),b=myBatch();
+  return Object.entries(BATCHES).filter(([k,v])=>(!b||k===b)&&v.days[dow]).map(([k,v])=>({batch:k,time:v.days[dow]}))}
+const calItems=date=>{const c=S.classes[date];return c&&Array.isArray(c.items)?c.items:[]};
+function findB(it){if(it.bid){const b=S.items.find(x=>x.id===it.bid);if(b)return b}
+  const t=String(it.title||'').trim().toLowerCase();if(!t)return null;
+  return S.items.find(x=>String(x.title||'').trim().toLowerCase()===t)||null}
+function itemHTML(it,date,i){
+  const b=findB(it),raag=it.raag||(b&&b.raag)||'';
+  let bp='';
+  if(it.title){
+    if(b)bp=`(<a href="#b-${esc(b.id)}" data-id="${esc(b.id)}">${esc(it.title)}</a>)`;
+    else if(canEditUI())bp=`(${esc(it.title)} <button class="addb" data-act="addfrom" data-raag="${esc(raag)}" data-title="${esc(it.title)}" data-date="${esc(date)}" title="Add this bandish to the notebook">+ add</button>)`;
+    else bp=`(${esc(it.title)})`;
+  }
+  return `<div class="ent"><span class="kd k-${esc(String(it.kind||'').toLowerCase())}">${esc(it.kind||'')}</span> <span class="er">${esc(raag)}</span> ${bp}${it.note?` <small class="en">${esc(it.note)}</small>`:''}${canEditUI()?` <button class="x" data-caldel="${esc(date)}|${i}" aria-label="Remove this entry">×</button>`:''}</div>`;
+}
+function calHTML(){
+  if(!S.calMonth)S.calMonth=today().slice(0,7);
+  const[y,m]=S.calMonth.split('-').map(Number),first=new Date(y,m-1,1),days=new Date(y,m,0).getDate(),lead=(first.getDay()+6)%7,td=today(),b=myBatch();
+  const opt=['',...Object.keys(BATCHES)].map(k=>`<option value="${k}"${k===b?' selected':''}>${k?'Batch '+k+' · '+BATCHES[k].label:'All batches'}</option>`).join('');
+  let cells='<div class="wdh">Mon</div><div class="wdh">Tue</div><div class="wdh">Wed</div><div class="wdh">Thu</div><div class="wdh">Fri</div><div class="wdh">Sat</div><div class="wdh">Sun</div>';
+  for(let i=0;i<lead;i++)cells+='<div class="day pad"></div>';
+  for(let d=1;d<=days;d++){
+    const date=`${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`,cl=classesOn(date),its=calItems(date),dt=pdate(date);
+    const c='day'+(cl.length?' cls':'')+(its.length?' has':'')+(date===td?' today':'')+(!cl.length&&!its.length?' empty':'');
+    cells+=`<div class="${c}"><div class="dn"><b>${d}</b><span class="wd">${dt.toLocaleDateString(undefined,{weekday:'short'})}</span>${date===td?'<span class="tdy">Today</span>':''}</div>
+      ${cl.map(x=>`<div class="ct">${b?'':'Batch '+x.batch+' · '}${esc(x.time)}</div>`).join('')}
+      ${its.map((it,i)=>itemHTML(it,date,i)).join('')}
+      ${canEditUI()?`<button class="addent" data-calday="${date}" aria-label="Add an entry for ${esc(fmtD(date))}">+ Entry</button>`:''}</div>`;
+  }
+  const mname=first.toLocaleDateString(undefined,{month:'long',year:'numeric'});
+  return `<div class="calv"><div class="crumb">Swargyan Music Academy · online classes (IST)</div><h1>Class calendar</h1>
+  <div class="calbar"><div class="calnav"><button class="btn sm" data-calmove="-1" aria-label="Previous month">‹</button><b>${esc(mname)}</b><button class="btn sm" data-calmove="1" aria-label="Next month">›</button><button class="btn sm ghost" data-calmove="0">Today</button></div>
+  <label class="calb">Batch <select id="calbatch" class="mini">${opt}</select></label></div>
+  <p class="empty-note">${canEditUI()?'Use + Entry on a day to note the raags and bandishes taught, sung or practiced. A bandish already in the notebook becomes a link; otherwise + add creates it.':isEditorRole()?'Switch to Edit mode to add entries.':'Raag (bandish) for each class. Bandishes in the notebook are links.'}</p>
+  <div class="cal">${cells}</div></div>`;
+}
+function classSnippet(){
+  const td=today(),dates=Object.keys(S.classes).filter(k=>/^\d{4}-\d\d-\d\d$/.test(k)&&calItems(k).length).sort();
+  const last=dates.filter(d=>d<=td).pop();let next=null;
+  if(myBatch()){for(let i=0;i<14&&!next;i++){const d=new Date();d.setDate(d.getDate()+i);const k=ymd(d),cl=classesOn(k);if(cl.length)next={k,t:cl[0].time}}}
+  if(!last&&!next)return '';
+  return `<div class="card csn"><h4>Classes<button class="btn sm ghost" data-act="cal">Open calendar</button></h4>
+   ${next?`<p><b>Next class:</b> ${esc(pdate(next.k).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}))}, ${esc(next.t)}</p>`:''}
+   ${last?`<p><b>Last class, ${esc(pdate(last).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}))}:</b></p>${calItems(last).map((it,i)=>itemHTML(it,last,i)).join('')}`:''}</div>`;
+}
+function entryDlg(date){
+  const raags=[...new Set([...S.items.map(b=>b.raag).filter(Boolean),...Object.values(RAAG_TIME).join(', ').split(', ')])].sort();
+  const titles=[...new Set(S.items.map(b=>b.title).filter(Boolean))].sort();
+  dialog(`<h2>Class entry · ${esc(pdate(date).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'long'}))}</h2>
+  <div class="form" id="cef">
+   <label>Raag<input class="in" name="raag" list="cer" autocomplete="off"><datalist id="cer">${raags.map(r=>`<option value="${esc(r)}">`).join('')}</datalist></label>
+   <label>Bandish (first line)<input class="in" name="title" list="cet" autocomplete="off" placeholder="Leave empty for raag only"><datalist id="cet">${titles.map(t=>`<option value="${esc(t)}">`).join('')}</datalist></label>
+   <label>What happened<select class="in" name="kind">${KINDS.map(k=>`<option>${k}</option>`).join('')}</select></label>
+   <label>Note (optional)<input class="in" name="note" placeholder="e.g. antara, taans"></label></div>
+  <div class="bar"><button class="btn pri" data-calsave="${esc(date)}">Save entry</button><button class="btn" data-act="close">Cancel</button></div>`);
+  const ti=$('#cef [name=title]');if(ti)ti.addEventListener('change',()=>{const b=S.items.find(x=>x.title===ti.value),r=$('#cef [name=raag]');if(b&&r&&!r.value)r.value=b.raag||''});
+}
+function saveC(id,data){
+  if(db)return queue('c/'+id,()=>db.doc('classes/'+id).set(data));
+  const d=local.get();d.c=d.c||{};d.c[id]=data;local.put(d);local.load();render();return Promise.resolve();
+}
+function delC(id){
+  if(db)return queue('c/'+id,()=>db.doc('classes/'+id).delete());
+  const d=local.get();if(d.c)delete d.c[id];local.put(d);local.load();render();return Promise.resolve();
+}
+async function calSave(date){
+  const g=n=>{const el=$('#cef [name='+n+']');return el?el.value.trim():''};
+  const raag=g('raag'),title=g('title'),kind=KINDS.includes(g('kind'))?g('kind'):'Taught',note=g('note');
+  if(!raag&&!title){toast('Enter a raag or a bandish.');return}
+  const b=title?S.items.find(x=>String(x.title||'').trim().toLowerCase()===title.toLowerCase()):null;
+  const items=[...calItems(date),{raag:raag||(b&&b.raag)||'',title,kind,note,bid:b?b.id:''}];
+  closeDlg();S.classes={...S.classes,[date]:{date,items,updated:Date.now()}};render();await saveC(date,{date,items,updated:Date.now()});toast('Entry saved');
+}
+async function calDel(key){
+  const[date,i]=key.split('|'),items=calItems(date).filter((_,j)=>j!==+i);
+  S.classes={...S.classes};if(items.length)S.classes[date]={date,items,updated:Date.now()};else delete S.classes[date];render();
+  if(items.length)await saveC(date,{date,items,updated:Date.now()});else await delC(date);
+}
+function goCal(){stop();recStop();S.sel=null;S.editing=null;S.page='cal';try{history.replaceState(null,'','#calendar')}catch(e){}render();window.scrollTo(0,0)}
+
 /* ---------- actions ---------- */
 async function act(a,el){
   const b=S.items.find(x=>x.id===S.sel);
   if(a==='print'&&b){printBandish(b);return}
+  if(a==='cal'){goCal();return}
+  if(a==='addfrom'){if(!canEditUI())return;S.page=null;openEdit({_new:true,taal:'teentaal',laya:'Madhya',status:'learning',learnedFrom:'Harshad Kamble (Swargyan)',lessonDate:el.dataset.date||today(),raag:el.dataset.raag||'',title:el.dataset.title||'',tags:[],log:[]});return}
   if(a==='signin'){AUTH&&AUTH.signIn();return}
   if(a==='add'){openEdit({_new:true,taal:'teentaal',laya:'Madhya',status:'learning',learnedFrom:'Harshad Kamble (Swargyan)',lessonDate:today(),tags:[],log:[]});return}
   if(a==='edit'&&b){if(!canEditUI())return;openEdit({...b});return}
@@ -797,11 +925,15 @@ function importDlg(){
 
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-act],[data-id],[data-play],[data-bpm],[data-z],[data-tab],[data-recdel],[data-mode]');if(!t)return;
+  const t=e.target.closest('[data-act],[data-id],[data-play],[data-bpm],[data-z],[data-tab],[data-recdel],[data-mode],[data-calmove],[data-calday],[data-caldel],[data-calsave]');if(!t)return;
   if(t.dataset.mode)return setView(t.dataset.mode);
+  if(t.dataset.calmove!=null){const v=+t.dataset.calmove;if(!v)S.calMonth=today().slice(0,7);else{const[y,m]=(S.calMonth||today().slice(0,7)).split('-').map(Number),d=new Date(y,m-1+v,1);S.calMonth=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}render();return}
+  if(t.dataset.calday){if(canEditUI())entryDlg(t.dataset.calday);return}
+  if(t.dataset.caldel){if(canEditUI())calDel(t.dataset.caldel);return}
+  if(t.dataset.calsave){if(canEditUI())calSave(t.dataset.calsave);return}
   if(t.dataset.act)return act(t.dataset.act,t);
   if(t.dataset.tab){S.tab=t.dataset.tab;ls('tab',S.tab);stop();render();return}
-  if(t.dataset.id)return go(t.dataset.id);
+  if(t.dataset.id){e.preventDefault();return go(t.dataset.id)}
   if(t.dataset.play)return start(+t.dataset.play);
   if(t.dataset.recdel){IDB.del(+t.dataset.recdel).then(loadRecs);return}
   if(t.dataset.bpm){const i=$('#bpm');i.value=Math.min(600,Math.max(10,(+i.value||120)+ +t.dataset.bpm));ls(bpmKey(),i.value);return}
@@ -813,6 +945,7 @@ document.addEventListener('change',e=>{const id=e.target.id;
   if(id==='bpm')ls(bpmKey(),bpmNow());
   else if(id==='snd'){S.sound=e.target.value;ls('sound',S.sound);const fb=$('#fillbtn');if(fb)fb.hidden=S.sound!=='tabla';if(!P.on){const pb=$('#play');if(pb)pb.textContent=playLbl()}}
   else if(id==='sa'){S.sa=+e.target.value;ls('sa',S.sa)}
+  else if(id==='calbatch'){const v=e.target.value;if(canEditUI()){ls('batch','');const cfg={...(S.classes.config||{}),batch:v,updated:Date.now()};S.classes={...S.classes,config:cfg};render();saveC('config',cfg)}else{ls('batch',v);render()}}
   else if(id==='tpstr'){S.tpStr=e.target.value;ls('tpstr',S.tpStr)}
   else if(id==='aifile'){aiRead(e.target.files&&e.target.files[0])}
   else if(id==='recmix'){S.recMix=e.target.checked;ls('recmix',S.recMix?'1':'0')}
@@ -824,6 +957,7 @@ document.addEventListener('click',e=>{const id=e.target.closest('button')?.id;
   else if(id==='recbtn')REC.on?recStop():recStart();});
 $('#dlg').addEventListener('click',e=>{if(e.target.id==='dlg')closeDlg()});
 $('#homebtn').onclick=()=>go(null);
+$('#calbtn').onclick=()=>goCal();
 $('#back').onclick=()=>{if(S.editing){act('cancel');return}go(null);document.body.classList.add('v-list');document.body.classList.remove('v-main')};
 $('#add').onclick=()=>{if(!canEditUI()){toast('Switch to Edit mode to add a bandish.');return}act('add')};
 $('#q').oninput=e=>{S.q=e.target.value;renderList()};
@@ -836,8 +970,8 @@ document.addEventListener('keydown',e=>{
   if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||''))return;
   if(!S.editing&&(S.mode==='detail'||S.mode==='home')){if(e.key===' '&&S.view!=='read'){e.preventDefault();toggle()}else if(e.key==='f')act('focus')}
 });
-window.addEventListener('hashchange',()=>{const m=location.hash.match(/^#b-([A-Za-z0-9_-]+)$/);const id=m?m[1]:null;if(id!==S.sel&&!S.editing){S.sel=id;render()}});
-{const m=location.hash.match(/^#b-([A-Za-z0-9_-]+)$/);if(m)S.sel=m[1]}
+window.addEventListener('hashchange',()=>{if(S.editing)return;if(location.hash==='#calendar'){if(S.page!=='cal'){S.sel=null;S.page='cal';render()}return}const m=location.hash.match(/^#b-([A-Za-z0-9_-]+)$/);const id=m?m[1]:null;if(id!==S.sel||S.page){S.page=null;S.sel=id;render()}});
+{const m=location.hash.match(/^#b-([A-Za-z0-9_-]+)$/);if(m)S.sel=m[1];if(location.hash==='#calendar')S.page='cal'}
 render();
 
 /* ---------- boot ---------- */
@@ -853,6 +987,7 @@ function startStore(){
   },err=>{clearTimeout(tm);S.loaded=true;
     if(S.fb&&!S.signedIn&&err&&err.code==='permission-denied'){S.needSignIn=true;render();return}
     bn.hidden=false;bn.textContent=err&&err.code==='permission-denied'?`This Google account (${$('#who').textContent}) isn’t on the notebook’s list. Ask the owner to add it, or sign out and use another account.`:'Your saved bandishes could not be loaded right now.';render()}));
+  unsub.push(db.collection('classes').onSnapshot(snap=>{const c={};snap.docs.forEach(d=>c[d.id]={...d.data()});S.classes=c;if(!S.editing)render()},()=>{}));
   unsub.push(db.collection('raags').onSnapshot(snap=>{const r={};snap.docs.forEach(d=>r[d.id]={...d.data()});S.raags=r;if(!S.editing&&!S.raagEdit)render()},()=>{}));
 }
 async function firebaseBoot(){
