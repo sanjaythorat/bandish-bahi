@@ -208,6 +208,11 @@ body.v-main .side{display:none}body.v-list .main{display:none}.back{display:inli
 .crumb a{color:inherit;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px}
 .hist{padding-left:20px;margin:6px 0}.hist li{margin:4px 0}
 .csn .ents{font-size:16px;margin:2px 0 4px}
+.access{margin:6px 0 18px;background:var(--goldbg)}.access p{margin:4px 0}
+.accrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.accrow .in{flex:1 1 240px}
+.peoplev h2{margin:22px 0 8px;font-size:22px}
+.prow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;padding:10px 0;border-top:1px solid var(--line)}
+.pwho b{display:block}.pwho small{color:var(--mute);font-size:13px;overflow-wrap:anywhere}.pbtn{display:flex;gap:6px;flex-wrap:wrap}
 @media(prefers-reduced-motion:reduce){.cell,.toast{transition:none}}
 </style></head><body class="v-list">
 <header class="top">
@@ -227,6 +232,7 @@ body.v-main .side{display:none}body.v-list .main{display:none}.back{display:inli
     <select id="fs" aria-label="Filter by status"><option value="">Any status</option><option value="new">New</option><option value="learning">Learning</option><option value="polishing">Polishing</option><option value="ready">Ready</option></select>
     <button class="it" id="homebtn" style="min-height:44px"><span class="dot" style="background:var(--red)"></span><span><b>Riyaz today</b></span><em></em></button>
     <button class="it" id="calbtn" style="min-height:44px"><span class="dot" style="background:var(--gold)"></span><span><b>Class calendar</b></span><em></em></button>
+    <button class="it" id="peoplebtn" style="min-height:44px" hidden><span class="dot" style="background:#4f7fd1"></span><span><b>People</b></span><em></em></button>
     <nav class="list" id="list"><p class="empty-note">Opening your bahi…</p></nav>
     <div class="sidefoot"><button class="btn sm" id="exp">Back up</button><button class="btn sm" id="imp">Restore</button></div>
   </aside>
@@ -272,11 +278,11 @@ const TYPES=['Bada khayal','Chhota khayal','Tarana','Dhrupad','Dhamar','Thumri',
 const STAT={new:'New',learning:'Learning',polishing:'Polishing',ready:'Ready'};
 const SW={S:['S','सा',0,0],r:['R','रे',1,0],R:['R','रे',0,0],g:['G','ग',1,0],G:['G','ग',0,0],m:['M','म',0,0],M:['M','म',0,1],P:['P','प',0,0],d:['D','ध',1,0],D:['D','ध',0,0],n:['N','नि',1,0],N:['N','नि',0,0]};
 const S={items:[],raags:{},sel:null,editing:null,canWrite:true,mode:'loading',script:ls('script')||'dev',theka:ls('theka')==='1',zoom:+(ls('zoom')||1),q:'',fr:'',fs:'',srt:ls('srt')||'revisit',raagEdit:false,loaded:false,tab:ls('tab')==='lyrics'?'lyrics':'notation',sound:ls('sound')==='click'?'click':'tabla',sa:+(ls('sa')??1),htaal:TAALS[ls('htaal')]?ls('htaal'):'teentaal',fill:ls('fill')==='off'?'off':'auto',tpStr:ls('tpstr')||'P',tpVol:+(ls('tpvol')??55),recMix:ls('recmix')==='1'};
-let db=null,toastT;S.classes={};S.settings={};S.page=null;S.calMonth=null;S.raagName=null;S.raagSlug=null;
+let db=null,toastT;S.classes={};S.settings={};S.page=null;S.calMonth=null;S.raagName=null;S.raagSlug=null;S.me=null;S.member=null;S.members={};
 /* ---------- modes: Read (static), Practice (sound and moving cursor), Edit (full) ---------- */
 const MODES={editor:['read','practice','edit'],practice:['read','practice'],public:['read']};
 const MODE_LABEL={read:'Read',practice:'Practice',edit:'Edit'};
-const role=()=>S.canWrite&&(S.signedIn||!S.fb)?'editor':S.signedIn?'practice':'public';
+const role=()=>S.canWrite&&(S.signedIn||!S.fb)?'editor':S.signedIn&&(!S.fb||(S.member&&S.member.status==='approved'))?'practice':'public';
 const allowed=()=>MODES[role()];
 const canEditUI=()=>S.view==='edit'&&S.canWrite;
 {const qm=new URLSearchParams(location.search).get('mode');S.wantView=MODE_LABEL[qm]?qm:(ls('view')||null);S.view='read'}
@@ -420,6 +426,7 @@ function renderList(){
   const raags=[...new Set(S.items.map(b=>b.raag).filter(Boolean))].sort();
   const fr=$('#fr');fr.innerHTML='<option value="">All raags</option>'+raags.map(r=>`<option${r===S.fr?' selected':''}>${esc(r)}</option>`).join('');
   $('#homebtn').classList.toggle('cur',!S.sel&&!S.editing&&!S.page);$('#calbtn').classList.toggle('cur',!S.sel&&!S.editing&&S.page==='cal');
+  {const pb=$('#peoplebtn');pb.hidden=!(S.fb&&role()==='editor');pb.classList.toggle('cur',!S.sel&&!S.editing&&S.page==='people');const n=Object.values(S.members).filter(m=>(m.status||'pending')==='pending').length;pb.querySelector('em').textContent=n?n+' waiting':''}
   $('#homebtn b').textContent=isEditorRole()?'Riyaz today':'Home';
   {const o=$('#srt option[value=revisit]');if(o)o.hidden=!isEditorRole();$('#srt').value=srtNow()}
   if(!S.loaded){return}
@@ -456,6 +463,7 @@ function homeHTML(){
 function publicHome(it){
   const rc=new Set(it.map(b=>b.raag).filter(Boolean)).size;
   return `<div class="home"><div class="crumb">${new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'})}</div><h1>Bandish library</h1>
+  ${accessHTML()}
   <p class="empty-note">Bandishes with their notation, lyrics and raag notes. Choose one from the list${S.view==='read'?'':', or practise with the tabla and tanpura below'}.</p>
   <div class="stats"><div><b>${it.length}</b>bandishes</div><div><b>${rc}</b>raags</div></div>
   ${classSnippet()}
@@ -532,14 +540,14 @@ function readForm(){
 const preview=()=>{const pv=$('#pv');if(pv)pv.innerHTML=notationHTML($('#nt').value,$('#ef [name=taal]').value)};
 
 function render(){
-  fixView();renderModes();$('#add').hidden=!canEditUI();$('#imp').hidden=!canEditUI();
+  fixView();if(S.page==='people'&&!(S.fb&&role()==='editor'))S.page=null;renderModes();$('#add').hidden=!canEditUI();$('#imp').hidden=!canEditUI();
   renderList();
   const mainV=!!(S.sel||S.editing||S.page);document.body.classList.toggle('v-main',mainV);document.body.classList.toggle('v-list',!mainV);
   if(S.editing)return; // never clobber an open form
   const v=$('#view'),b=S.items.find(x=>x.id===S.sel);
   if(S.sel&&!b&&S.loaded){S.sel=null}
   S.mode=b?'detail':S.page||'home';
-  v.innerHTML=b?detailHTML(b):!S.loaded?'<p class="empty-note">Opening your bahi…</p>':S.page==='cal'?calHTML():S.page==='raag'?raagHTML():homeHTML();
+  v.innerHTML=b?detailHTML(b):!S.loaded?'<p class="empty-note">Opening your bahi…</p>':S.page==='cal'?calHTML():S.page==='raag'?raagHTML():S.page==='people'?peopleHTML():homeHTML();
   if(b)loadRecs();
   if(P.on){if(P.id==='home'?S.mode!=='home':(!b||b.id!==P.id))stop();else P.cells=[...document.querySelectorAll(`.cell[data-s="${P.si}"]`)]}
 }
@@ -851,7 +859,7 @@ function calHTML(){
    settings/zoom = {url, mid, pass, byDay:{<weekday 0-6>:{url,mid,pass}}, byDate:{<YYYY-MM-DD>:{url,mid,pass}}} */
 const zoomOK=z=>z&&/^https:\/\//i.test(z.url||'')?z:null;
 const zoom=()=>zoomOK(S.settings.zoom||{});
-const seeZoom=()=>!S.fb||S.signedIn;
+const seeZoom=()=>!S.fb||role()!=='public';
 const WDN=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 function zoomFor(date){const Z=S.settings.zoom||{},dow=pdate(date).getDay();return zoomOK((Z.byDate||{})[date])||zoomOK((Z.byDay||{})[dow])||zoomOK(Z)}
 function zoomScope(date){const Z=S.settings.zoom||{},dow=pdate(date).getDay();return zoomOK((Z.byDate||{})[date])?'date':zoomOK((Z.byDay||{})[dow])?'day':'all'}
@@ -861,7 +869,7 @@ function classNow(){const n=new Date(),k=ymd(n),mins=n.getHours()*60+n.getMinute
   return classesOn(k).find(x=>{const t=slot(x.time);return t&&mins>=t.s-15&&mins<t.e})||null}
 function zoomBar(){
   const z=zoom();
-  if(!seeZoom())return `<p class="zoom">Online class link: sign in to see it.</p>`;
+  if(!seeZoom())return `<p class="zoom">${S.signedIn?'The class link shows once your access is approved.':'Online class link: sign in to see it.'}</p>`;
   return `<div class="zoom">${z?`<a class="btn sm pri" href="${esc(z.url)}" target="_blank" rel="noopener">Join class on Zoom</a><span>${z.mid?'Meeting ID '+esc(z.mid):''}${z.mid&&z.pass?' · ':''}${z.pass?'Passcode '+esc(z.pass):''}</span>`:'<span class="empty-note">No class link set yet.</span>'}${canEditUI()?`<button class="btn sm ghost" data-act="zoomset">${z?'Change usual link':'Set class link'}</button>`:''}</div>
   ${z?'<p class="empty-note zn">Classes marked * have their own link.</p>':''}`;
 }
@@ -954,11 +962,51 @@ async function calDel(key){
 }
 function goCal(){stop();recStop();S.sel=null;S.editing=null;S.page='cal';try{history.replaceState(null,'','#calendar')}catch(e){}render();window.scrollTo(0,0)}
 
+/* ---------- access approval: members/{uid} = {uid,email,name,note,status:'pending'|'approved'|'declined',requested,decided,decidedBy} ---------- */
+const memberOK=()=>!!(S.member&&S.member.status==='approved');
+function accessHTML(){
+  if(!S.fb||!S.signedIn||role()!=='public'||!S.me)return '';
+  const m=S.member;
+  if(m&&m.status==='pending')return `<div class="card access"><h4>Access requested</h4><p>Your request is waiting for approval. You can read everything meanwhile; Practice mode and the class link open up once you're approved.</p></div>`;
+  const again=m&&m.status==='declined';
+  return `<div class="card access"><h4>${again?'Your earlier request was not approved':'Request access'}</h4>
+  <p>Signed in as ${esc(S.me.email)}. Ask for access to use Practice mode (tabla, tanpura, recording) and to see the class link.</p>
+  <div class="accrow"><input class="in" id="accnote" maxlength="140" placeholder="Note for the teacher, e.g. Batch C student"><button class="btn pri" data-act="reqaccess">${again?'Ask again':'Request access'}</button></div></div>`;
+}
+async function reqAccess(){
+  if(!S.me||!db)return;const n=$('#accnote'),note=n?n.value.trim().slice(0,140):'';
+  const data={uid:S.me.uid,email:S.me.email,name:S.me.name||'',note,status:'pending',requested:Date.now()};
+  S.member=data;render();
+  try{await db.doc('members/'+S.me.uid).set(data);toast('Request sent')}catch(e){S.member=null;render();toast('Could not send the request. Ask the notebook owner to check the Firestore rules.')}
+}
+function goPeople(){stop();recStop();S.sel=null;S.editing=null;S.page='people';try{history.replaceState(null,'','#people')}catch(e){}render();window.scrollTo(0,0)}
+function peopleHTML(){
+  if(role()!=='editor'||!S.fb)return `<div><h1>People</h1><p class="empty-note">Only editors can see this page.</p></div>`;
+  const all=Object.entries(S.members).map(([id,m])=>({id,...m}));
+  const grp=st=>all.filter(m=>(m.status||'pending')===st).sort((a,b)=>(b.requested||0)-(a.requested||0));
+  const day=t=>t?new Date(t).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):'';
+  const B=(act,id,label,cls)=>`<button class="btn sm${cls?' '+cls:''}" data-pact="${act}" data-pid="${esc(id)}">${label}</button>`;
+  const row=(m,btns)=>`<div class="prow"><div class="pwho"><b>${esc(m.name||m.email||'Unknown')}</b><small>${esc(m.email||'')}${m.note?' · “'+esc(m.note)+'”':''}${m.requested?' · asked '+esc(day(m.requested)):''}${m.decided?' · '+esc(m.status)+' '+esc(day(m.decided)):''}</small></div><div class="pbtn">${btns}</div></div>`;
+  const P=grp('pending'),A=grp('approved'),D=grp('declined');
+  return `<div class="peoplev"><div class="crumb">Editors only</div><h1>People</h1>
+  <p class="empty-note">Anyone can read the notebook. People who sign in must be approved before they get Practice mode and the class link. Only editors can add or change bandishes.</p>
+  <h2>Waiting for approval${P.length?' ('+P.length+')':''}</h2>${P.length?P.map(m=>row(m,B('approve',m.id,'Approve','pri')+B('decline',m.id,'Decline'))).join(''):'<p class="empty-note">No requests waiting.</p>'}
+  <h2>Approved${A.length?' ('+A.length+')':''}</h2>${A.length?A.map(m=>row(m,B('remove',m.id,'Remove access'))).join(''):'<p class="empty-note">Nobody approved yet.</p>'}
+  ${D.length?`<h2>Declined (${D.length})</h2>${D.map(m=>row(m,B('approve',m.id,'Approve','pri')+B('forget',m.id,'Forget'))).join('')}`:''}</div>`;
+}
+async function peopleAct(act,id){
+  if(role()!=='editor'||!db)return;const m=S.members[id];if(!m)return;
+  const doc=db.doc('members/'+id);
+  if(act==='approve'||act==='decline'){const data={...m,status:act==='approve'?'approved':'declined',decided:Date.now(),decidedBy:(S.me&&S.me.email)||''};S.members={...S.members,[id]:data};render();await queue('m/'+id,()=>doc.set(data));toast(act==='approve'?'Approved':'Declined')}
+  else if(act==='remove'||act==='forget'){const c={...S.members};delete c[id];S.members=c;render();await queue('m/'+id,()=>doc.delete());toast(act==='remove'?'Access removed':'Removed from the list')}
+}
+
 /* ---------- actions ---------- */
 async function act(a,el){
   const b=S.items.find(x=>x.id===S.sel);
   if(a==='print'&&b){printBandish(b);return}
   if(a==='cal'){goCal();return}
+  if(a==='reqaccess'){reqAccess();return}
   if(a==='zoomset'){if(canEditUI())zoomDlg();return}
   if(a==='zoomsave'){if(canEditUI())zoomSave(el.dataset.date||'');return}
   if(a==='zoomclear'){if(canEditUI())zoomClear(el.dataset.date,el.dataset.scope);return}
@@ -1005,7 +1053,8 @@ function importDlg(){
 
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-act],[data-id],[data-play],[data-bpm],[data-z],[data-tab],[data-recdel],[data-mode],[data-calmove],[data-calday],[data-caldel],[data-calsave],[data-raag],[data-zoomday]');if(!t)return;
+  const t=e.target.closest('[data-pact],[data-act],[data-id],[data-play],[data-bpm],[data-z],[data-tab],[data-recdel],[data-mode],[data-calmove],[data-calday],[data-caldel],[data-calsave],[data-raag],[data-zoomday]');if(!t)return;
+  if(t.dataset.pact)return peopleAct(t.dataset.pact,t.dataset.pid);
   if(t.dataset.mode)return setView(t.dataset.mode);
   if(t.dataset.calmove!=null){const v=+t.dataset.calmove;if(!v)S.calMonth=today().slice(0,7);else{const[y,m]=(S.calMonth||today().slice(0,7)).split('-').map(Number),d=new Date(y,m-1+v,1);S.calMonth=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}render();return}
   if(t.dataset.raag!=null&&!t.dataset.act){e.preventDefault();return goRaag(t.dataset.raag)}
@@ -1040,6 +1089,7 @@ document.addEventListener('click',e=>{const id=e.target.closest('button')?.id;
 $('#dlg').addEventListener('click',e=>{if(e.target.id==='dlg')closeDlg()});
 $('#homebtn').onclick=()=>go(null);
 $('#calbtn').onclick=()=>goCal();
+$('#peoplebtn').onclick=()=>goPeople();
 $('#back').onclick=()=>{if(S.editing){act('cancel');return}go(null);document.body.classList.add('v-list');document.body.classList.remove('v-main')};
 $('#add').onclick=()=>{if(!canEditUI()){toast('Switch to Edit mode to add a bandish.');return}act('add')};
 $('#q').oninput=e=>{S.q=e.target.value;renderList()};
@@ -1052,13 +1102,14 @@ document.addEventListener('keydown',e=>{
   if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||''))return;
   if(!S.editing&&(S.mode==='detail'||S.mode==='home')){if(e.key===' '&&S.view!=='read'){e.preventDefault();toggle()}else if(e.key==='f')act('focus')}
 });
-window.addEventListener('hashchange',()=>{if(S.editing)return;{const r=location.hash.match(/^#r-([A-Za-z0-9_-]+)$/);if(r){if(S.page!=='raag'||S.raagSlug!==r[1]){S.sel=null;S.page='raag';S.raagSlug=r[1];S.raagName=null;render()}return}}if(location.hash==='#calendar'){if(S.page!=='cal'){S.sel=null;S.page='cal';render()}return}const m=location.hash.match(/^#b-([A-Za-z0-9_-]+)$/);const id=m?m[1]:null;if(id!==S.sel||S.page){S.page=null;S.sel=id;render()}});
-{const m=location.hash.match(/^#b-([A-Za-z0-9_-]+)$/);if(m)S.sel=m[1];if(location.hash==='#calendar')S.page='cal';{const r=location.hash.match(/^#r-([A-Za-z0-9_-]+)$/);if(r){S.page='raag';S.raagSlug=r[1]}}}
+window.addEventListener('hashchange',()=>{if(S.editing)return;{const r=location.hash.match(/^#r-([A-Za-z0-9_-]+)$/);if(r){if(S.page!=='raag'||S.raagSlug!==r[1]){S.sel=null;S.page='raag';S.raagSlug=r[1];S.raagName=null;render()}return}}if(location.hash==='#people'){if(S.page!=='people'){S.sel=null;S.page='people';render()}return}if(location.hash==='#calendar'){if(S.page!=='cal'){S.sel=null;S.page='cal';render()}return}const m=location.hash.match(/^#b-([A-Za-z0-9_-]+)$/);const id=m?m[1]:null;if(id!==S.sel||S.page){S.page=null;S.sel=id;render()}});
+{const m=location.hash.match(/^#b-([A-Za-z0-9_-]+)$/);if(m)S.sel=m[1];if(location.hash==='#calendar')S.page='cal';if(location.hash==='#people')S.page='people';{const r=location.hash.match(/^#r-([A-Za-z0-9_-]+)$/);if(r){S.page='raag';S.raagSlug=r[1]}}}
 render();
 
 /* ---------- boot ---------- */
 let unsub=[],AUTH=null,FBX=null;
 function localMode(msg){db=null;S.loaded=true;local.load();const bn=$('#banner');bn.hidden=false;bn.textContent=msg||'Saving in this browser only — use Back up now and then to keep a copy.';render()}
+function subSettings(){unsub.push(db.collection('settings').onSnapshot(snap=>{const c={};snap.docs.forEach(d=>c[d.id]={...d.data()});S.settings=c;if(!S.editing)render()},()=>{S.settings={}}))}
 function startStore(){
   let fresh=false;const bn=$('#banner');
   const tm=setTimeout(()=>{if(!fresh){bn.hidden=false;bn.textContent=S.loaded?'Showing a saved copy — your latest changes will sync when you are back online.':'Can’t reach your saved bandishes yet. Check your connection; this page will fill in when it can.'}},10000);
@@ -1069,7 +1120,7 @@ function startStore(){
   },err=>{clearTimeout(tm);S.loaded=true;
     if(S.fb&&!S.signedIn&&err&&err.code==='permission-denied'){S.needSignIn=true;render();return}
     bn.hidden=false;bn.textContent=err&&err.code==='permission-denied'?`This Google account (${$('#who').textContent}) isn’t on the notebook’s list. Ask the owner to add it, or sign out and use another account.`:'Your saved bandishes could not be loaded right now.';render()}));
-  unsub.push(db.collection('settings').onSnapshot(snap=>{const c={};snap.docs.forEach(d=>c[d.id]={...d.data()});S.settings=c;if(!S.editing)render()},()=>{S.settings={}}));
+  subSettings();
   unsub.push(db.collection('classes').onSnapshot(snap=>{const c={};snap.docs.forEach(d=>c[d.id]={...d.data()});S.classes=c;if(!S.editing)render()},()=>{}));
   unsub.push(db.collection('raags').onSnapshot(snap=>{const r={};snap.docs.forEach(d=>r[d.id]={...d.data()});S.raags=r;if(!S.editing&&!S.raagEdit)render()},()=>{}));
 }
@@ -1081,7 +1132,7 @@ async function firebaseBoot(){
   let fs;try{fs=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})})}catch(e){fs=F.getFirestore(app)}
   const auth=Au.getAuth(app);
   const fdb={
-    doc:p=>{const r=F.doc(fs,p);return{id:r.id,set:d=>F.setDoc(r,d),delete:()=>F.deleteDoc(r)}},
+    doc:p=>{const r=F.doc(fs,p);return{id:r.id,set:d=>F.setDoc(r,d),delete:()=>F.deleteDoc(r),onSnapshot:(next,err)=>F.onSnapshot(r,q=>next({exists:q.exists(),data:()=>q.data()}),err)}},
     collection:p=>({doc:()=>({id:F.doc(F.collection(fs,p)).id}),
       onSnapshot:(next,err)=>F.onSnapshot(F.collection(fs,p),{includeMetadataChanges:true},q=>next({docs:q.docs.map(d=>({id:d.id,data:()=>d.data()})),metadata:q.metadata}),err)})};
   AUTH={
@@ -1098,10 +1149,13 @@ async function firebaseBoot(){
       const em=(u.email||'').toLowerCase(),ed=EDITOR_EMAILS.map(x=>x.trim().toLowerCase());
       S.signedIn=true;S.needSignIn=false;S.canWrite=ed.includes('you@gmail.com')||ed.includes(em);
       $('#who').textContent=u.displayName||u.email||'';ab.textContent='Sign out';$('#ro').hidden=S.canWrite;
+      S.me={uid:u.uid,email:u.email||'',name:u.displayName||''};S.member=null;S.members={};
       db=fdb;S.loaded=false;render();startStore();
+      if(S.canWrite)unsub.push(fdb.collection('members').onSnapshot(q=>{const c={};q.docs.forEach(d=>c[d.id]={...d.data()});S.members=c;if(!S.editing)render()},()=>{}));
+      else unsub.push(fdb.doc('members/'+u.uid).onSnapshot(q=>{const was=memberOK();S.member=q.exists?q.data():null;if(!was&&memberOK())subSettings();if(!S.editing)render()},()=>{S.member=null;render()}));
     }else{
       // Signed out: open the notebook read-only. If the Firestore rules still require sign-in, the read is refused and the sign-in screen shows instead.
-      S.signedIn=false;S.canWrite=false;S.needSignIn=false;S.editing=null;tpStop();recStop();S.items=[];S.raags={};
+      S.signedIn=false;S.canWrite=false;S.needSignIn=false;S.editing=null;S.me=null;S.member=null;S.members={};if(S.page==='people')S.page=null;tpStop();recStop();S.items=[];S.raags={};
       $('#who').textContent='';ab.textContent='Sign in';$('#ro').hidden=false;
       db=fdb;S.loaded=false;render();startStore();
     }
